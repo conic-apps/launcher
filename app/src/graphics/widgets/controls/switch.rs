@@ -68,11 +68,14 @@ const HOVER_VEIL: Color = Color {
 };
 /// The thumb of a checked switch.
 const THUMB_CHECKED: Color = Color::WHITE;
+/// The alpha multiplier applied when the switch is disabled.
+const DISABLED_ALPHA: f32 = 0.6;
 
 /// A toggle switch.
 pub struct Switch<Message> {
     tokens: Tokens,
     checked: bool,
+    disabled: bool,
     on_toggle: Option<Message>,
 }
 
@@ -81,6 +84,7 @@ impl<Message> Switch<Message> {
         Self {
             tokens,
             checked: false,
+            disabled: false,
             on_toggle: None,
         }
     }
@@ -88,6 +92,12 @@ impl<Message> Switch<Message> {
     /// Whether the switch is on. The caller owns the setting and drives this.
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
+        self
+    }
+
+    /// Dims the switch and ignores pointer interaction.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -210,12 +220,18 @@ where
         shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
-        let hovered = cursor.is_over(track_bounds(layout.bounds()));
+        let hovered = !self.disabled && cursor.is_over(track_bounds(layout.bounds()));
 
         let state = tree.state.downcast_mut::<State>();
 
+        if self.disabled {
+            state.pressed = false;
+        }
+
         match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if hovered && !self.disabled =>
+            {
                 state.pressed = true;
                 shell.capture_event();
             }
@@ -300,6 +316,12 @@ where
         let state = tree.state.downcast_ref::<State>();
         let tokens = &self.tokens;
 
+        let dim = if self.disabled { DISABLED_ALPHA } else { 1.0 };
+        let fade = |mut color: Color| {
+            color.a *= dim;
+            color
+        };
+
         // The outline comes first: it sits behind the track, and its stroke is
         // drawn from its own edge inwards.
         renderer.fill_quad(
@@ -311,11 +333,11 @@ where
                     height: OUTLINE_HEIGHT,
                 },
                 border: Border {
-                    color: if self.checked {
+                    color: fade(if self.checked {
                         tokens.toggle_switch_active
                     } else {
                         tokens.toggle_switch_outline
-                    },
+                    }),
                     width: OUTLINE_STROKE,
                     radius: Radius::from(OUTLINE_RADIUS),
                 },
@@ -336,7 +358,7 @@ where
                 shadow: Shadow::default(),
                 snap: true,
             },
-            Background::Color(state.painted.track),
+            Background::Color(fade(state.painted.track)),
         );
 
         let thumb = Rectangle {
@@ -366,7 +388,7 @@ where
                     shadow: Shadow::default(),
                     snap: true,
                 },
-                Background::Color(state.painted.thumb),
+                Background::Color(fade(state.painted.thumb)),
             );
         });
     }

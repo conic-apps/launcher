@@ -377,7 +377,9 @@ impl Setup {
     fn apply_jvm(&mut self, message: jvm::Message, shared: &mut Shared) -> Task<Message> {
         match message {
             jvm::Message::PreferMojangJava(prefer) => {
-                shared.config.prefer_mojang_java = prefer;
+                if jvm::auto_install_supported() {
+                    shared.config.prefer_mojang_java = prefer;
+                }
             }
             jvm::Message::SetJavaEnabled { path, enabled } => {
                 let disabled = &mut shared.config.disabled_java_runtime;
@@ -590,25 +592,8 @@ pub fn abandoned_notice(reopen: impl FnOnce() + Send + 'static) -> Notice {
     Notice::new(NoticeKind::SetupSkipped).on_click(reopen)
 }
 
-/// Whether this machine can have a Java runtime downloaded for it.
-///
-/// Mojang publishes runtimes for x86-64 and arm64 on Windows and macOS and
-/// x86-64 on Linux; `api.conicmc.app/meta/v1/java` supplies Linux arm64 and
-/// arm32 runtimes. FreeBSD relies on system OpenJDK packages.
 fn jvm_auto_install_supported() -> bool {
-    let platform = &platform::PLATFORM_INFO;
-
-    match platform.os_family {
-        platform::OsFamily::Windows | platform::OsFamily::Macos => matches!(
-            platform.arch,
-            platform::OsArch::X64 | platform::OsArch::Aarch64
-        ),
-        platform::OsFamily::Linux => matches!(
-            platform.arch,
-            platform::OsArch::X64 | platform::OsArch::Aarch64 | platform::OsArch::Arm
-        ),
-        platform::OsFamily::FreeBsd => false,
-    }
+    jvm::auto_install_supported()
 }
 
 /// One of the two "create the latest instance" buttons.

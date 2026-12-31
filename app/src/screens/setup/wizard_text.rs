@@ -2,7 +2,7 @@
 // Copyright 2022-2026 ConicMC developers. All rights reserved.
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The title, message and warning box every wizard step opens with.
+//! The title and message header every wizard step opens with.
 //!
 //! Nothing here raises a message, so the components are generic over the step's
 //! own message type.
@@ -18,10 +18,6 @@ const TITLE_PADDING_BOTTOM: f32 = 8.0;
 const MESSAGE_SIZE: f32 = 13.0;
 const MESSAGE_LINE_FACTOR: f32 = 1.5;
 const MESSAGE_ALPHA: f32 = 0.9;
-const WARNING_RADIUS: f32 = 4.0;
-const WARNING_BACKGROUND_ALPHA: f32 = 0.1;
-const WARNING_PADDING_X: f32 = 9.0;
-const WARNING_PADDING_Y: f32 = 5.0;
 
 /// The 22px lavender title.
 pub struct WizardTitle<'a> {
@@ -78,49 +74,6 @@ impl<'a> WizardMessage<'a> {
             .line_height(LineHeight::Relative(MESSAGE_LINE_FACTOR))
             .width(Length::Fill)
             .into()
-    }
-}
-
-/// The same paragraph inside a yellow hairline box.
-pub struct WizardWarning<'a> {
-    message: &'a str,
-}
-
-impl<'a> WizardWarning<'a> {
-    pub fn new(message: &'a str) -> Self {
-        Self { message }
-    }
-
-    pub fn view<Message>(&self, tokens: Tokens) -> Element<'a, Message>
-    where
-        Message: 'a,
-    {
-        container(
-            text(self.message)
-                .size(MESSAGE_SIZE)
-                .font(tokens.body_font())
-                .color(fade(tokens.default_text_color, MESSAGE_ALPHA))
-                .wrapping(Wrapping::Word)
-                .line_height(LineHeight::Relative(MESSAGE_LINE_FACTOR))
-                .width(Length::Fill),
-        )
-        .width(Length::Fill)
-        .padding(Padding {
-            top: WARNING_PADDING_Y,
-            right: WARNING_PADDING_X,
-            bottom: WARNING_PADDING_Y,
-            left: WARNING_PADDING_X,
-        })
-        .style(move |_| iced::widget::container::Style {
-            background: Some(fade(tokens.yellow, WARNING_BACKGROUND_ALPHA).into()),
-            border: iced::Border {
-                color: tokens.yellow,
-                width: 1.0,
-                radius: WARNING_RADIUS.into(),
-            },
-            ..iced::widget::container::Style::default()
-        })
-        .into()
     }
 }
 

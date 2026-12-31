@@ -2030,6 +2030,25 @@ pub mod jvm {
         "When enabled, the launcher will automatically download the appropriate Java runtime before launching. When disabled, only system-installed Java will be used", // en_us
     ];
 
+    pub fn auto_install_unsupported() -> &'static str {
+        pick(&TABLE_AUTO_INSTALL_UNSUPPORTED, active())
+    }
+
+    static TABLE_AUTO_INSTALL_UNSUPPORTED: [&str; Lang::COUNT] = [
+        "当前平台不支持自动下载 Java 运行环境，请使用系统包管理器安装 OpenJDK", // zh_cn
+        "目前平台不支援自動下載 Java 執行環境，請使用系統套件管理器安裝 OpenJDK", // zh_tw
+        "現在のプラットフォームでは Java ランタイムの自動ダウンロードに対応していません。システムのパッケージマネージャから OpenJDK をインストールしてください", // ja_jp
+        "현재 플랫폼에서는 Java 런타임 자동 다운로드를 지원하지 않습니다. 시스템 패키지 관리자로 OpenJDK를 설치해 주세요", // ko_kr
+        "Automatischer Java-Download wird auf dieser Plattform nicht unterstützt. Bitte installiere OpenJDK über den System-Paketmanager", // de_de
+        "Le téléchargement automatique de Java n'est pas pris en charge sur cette plateforme. Veuillez installer OpenJDK via le gestionnaire de paquets du système", // fr_fr
+        "La descarga automática de Java no está disponible en esta plataforma. Instala OpenJDK mediante el gestor de paquetes del sistema", // es_es
+        "O download automático do Java não é suportado nesta plataforma. Instale o OpenJDK pelo gerenciador de pacotes do sistema", // pt_br
+        "Автоматическая загрузка среды Java не поддерживается на этой платформе. Установите OpenJDK через системный менеджер пакетов", // ru_ru
+        "Bu platformda otomatik Java indirme desteklenmiyor. Lütfen sistem paket yöneticisiyle OpenJDK kurun", // tr_tr
+        "Automatyczne pobieranie środowiska Java nie jest obsługiwane na tej platformie. Zainstaluj OpenJDK za pomocą systemowego menedżera pakietów", // pl_pl
+        "Automatic Java runtime download is not supported on this platform. Please install OpenJDK using your system package manager", // en_us
+    ];
+
     pub fn no_runtimes_description() -> &'static str {
         pick(&TABLE_NO_RUNTIMES_DESCRIPTION, active())
     }

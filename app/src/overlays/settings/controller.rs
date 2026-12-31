@@ -254,6 +254,7 @@ impl SettingsBinding {
             custom_native_library_dir: &config.launch.custom_native_library_dir,
         };
         let jvm = JvmConfig {
+            auto_install_supported: jvm::auto_install_supported(),
             prefer_mojang_java: config.prefer_mojang_java,
             scanning: self.scanning,
             scan_error: &self.scan_error,
@@ -574,7 +575,9 @@ impl SettingsBinding {
     fn jvm(&mut self, message: jvm::Message, shared: &mut Shared) -> Task<Message> {
         match message {
             jvm::Message::PreferMojangJava(prefer) => {
-                shared.config.prefer_mojang_java = prefer;
+                if jvm::auto_install_supported() {
+                    shared.config.prefer_mojang_java = prefer;
+                }
             }
             jvm::Message::SetJavaEnabled { path, enabled } => {
                 let disabled = &mut shared.config.disabled_java_runtime;
