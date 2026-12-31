@@ -383,6 +383,35 @@ fn save_position(graph: &Graph) {
     }
 }
 
+/// Picks the first cpal host with a usable default output device, starting with
+/// [`cpal::default_host`]. On FreeBSD and Linux, where the `pulseaudio` feature
+/// is compiled in, a system without a running PulseAudio/PipeWire daemon falls
+/// back to native OSS or ALSA instead of failing outright.
+fn open_default_output_device() -> Option<(cpal::Host, cpal::Device)> {
+    let default = cpal::default_host();
+    let default_id = default.id();
+    if let Some(device) = default.default_output_device() {
+        return Some((default, device));
+    }
+    for host_id in cpal::available_hosts() {
+        if host_id == default_id {
+            continue;
+        }
+        let Ok(host) = cpal::host_from_id(host_id) else {
+            continue;
+        };
+        if let Some(device) = host.default_output_device() {
+            log::info!(
+                "Default audio host ({}) had no output device; falling back to {}",
+                default_id.name(),
+                host_id.name()
+            );
+            return Some((host, device));
+        }
+    }
+    None
+}
+
 /// Every clone is another handle onto the same graph, worker and output device.
 #[derive(Clone)]
 pub struct Player {
@@ -397,12 +426,8 @@ impl Player {
     /// Opens the default output device and starts the decoder worker. The
     /// stream itself stays idle until playback actually starts.
     pub fn new() -> Result<Player> {
-        let host = cpal::default_host();
-        // The app's own line ("background music is unavailable") names neither
-        // the device, its rate nor its format, which is what decides whether a
-        // particular audio setup can work at all.
-        let device = host.default_output_device().ok_or_else(|| {
-            log::error!("no default audio output device was found");
+        let (host, device) = open_default_output_device().ok_or_else(|| {
+            log::error!("no default audio output device was found on any available cpal host");
             Error::NoOutputDevice
         })?;
         let device_name = device

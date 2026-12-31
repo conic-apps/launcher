@@ -15,7 +15,7 @@ use download::progress::DownloadState;
 use install::vanilla::{generate_assets_downloads, generate_libraries_downloads};
 use instance::Instance;
 use storage::{LOCATIONS, MinecraftLocation};
-use version::{Version, resolve_version};
+use version::{ResolveOptions, Version, resolve_version, resolve_version_with_options};
 
 use crate::error::*;
 
@@ -29,6 +29,7 @@ pub async fn complete_files(
     minecraft_location: &MinecraftLocation,
     progress: DownloadState,
     prefer_mojang_java: bool,
+    disable_auto_lwjgl_patch: bool,
     config: &DownloadConfig,
 ) -> Result<()> {
     let instance_root = LOCATIONS.instances.get_instance_root(&instance.id);
@@ -83,6 +84,7 @@ pub async fn complete_files(
             instance,
             minecraft_location,
             progress.clone(),
+            disable_auto_lwjgl_patch,
             config.clone(),
         )
         .await?;
@@ -130,14 +132,21 @@ async fn complete_libraries_files(
     instance: &Instance,
     minecraft_location: &MinecraftLocation,
     progress: DownloadState,
+    disable_auto_lwjgl_patch: bool,
     config: DownloadConfig,
 ) -> Result<()> {
+    if !disable_auto_lwjgl_patch {
+        install::natives::refresh_manifest().await;
+    }
     let version_json_path = minecraft_location.get_version_json(instance.get_version_id()?);
     let raw_version_json = tokio::fs::read_to_string(version_json_path).await?;
-    let resolved_version = resolve_version(
+    let resolved_version = resolve_version_with_options(
         &Version::from_str(&raw_version_json)?,
         minecraft_location,
         &[],
+        ResolveOptions {
+            disable_auto_lwjgl_patch,
+        },
     )?;
     let library_downloads =
         generate_libraries_downloads(minecraft_location, &resolved_version.libraries);

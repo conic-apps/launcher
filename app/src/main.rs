@@ -95,6 +95,10 @@ fn main() -> iced::Result {
         exit_on_close_request: false,
         platform_specific: {
             #[allow(unused_mut)]
+            #[cfg_attr(
+                not(any(target_os = "macos", target_os = "linux", target_os = "windows")),
+                allow(clippy::default_constructed_unit_structs)
+            )]
             let mut specific = iced::window::settings::PlatformSpecific::default();
 
             #[cfg(target_os = "macos")]
@@ -104,7 +108,9 @@ fn main() -> iced::Result {
                 specific.fullsize_content_view = true;
             }
 
-            #[cfg(all(unix, not(target_os = "macos")))]
+            // `iced::window::settings::PlatformSpecific::application_id` is
+            // compiled on Linux only (not FreeBSD/BSD).
+            #[cfg(target_os = "linux")]
             {
                 specific.application_id = APP_ID.to_owned();
             }

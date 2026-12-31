@@ -52,18 +52,27 @@ require() {
 # ---------------------------------------------------------------------------
 
 declare -a TARGETS=()
-if [[ $# -eq 0 ]]; then
-    TARGETS=(deb rpm appimage)
-else
-    TARGETS=("$@")
-fi
-
-for target in "${TARGETS[@]}"; do
-    case "$target" in
-    deb | rpm | appimage) ;;
-    *) die "unknown target '$target' (expected: deb, rpm, appimage)" ;;
+CARGO_TARGET=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+    --target)
+        [[ $# -ge 2 ]] || die "--target requires a Rust target triple"
+        CARGO_TARGET="$2"
+        shift 2
+        ;;
+    deb | rpm | appimage | portable)
+        TARGETS+=("$1")
+        shift
+        ;;
+    *)
+        die "unknown argument '$1' (expected: deb, rpm, appimage, portable, or --target <triple>)"
+        ;;
     esac
 done
+
+if [[ ${#TARGETS[@]} -eq 0 ]]; then
+    TARGETS=(deb rpm appimage)
+fi
 
 wants() {
     local wanted="$1" target
@@ -150,10 +159,14 @@ readonly APPDIR="$OUT/$CRATE.AppDir"
 
 # `--locked` everywhere: the release pipeline has to be reproducible from a
 # commit, and a packaging run that silently updated `Cargo.lock` would not be.
-step "Building $CRATE $VERSION (release)"
-cargo build --release --verbose --locked -p "$CRATE"
-
-readonly BIN="$TARGET_DIR/release/$CRATE"
+step "Building $CRATE $VERSION (release${CARGO_TARGET:+, target $CARGO_TARGET})"
+if [[ -n "$CARGO_TARGET" ]]; then
+    cargo build --release --verbose --locked -p "$CRATE" --target "$CARGO_TARGET"
+    readonly BIN="$TARGET_DIR/$CARGO_TARGET/release/$CRATE"
+else
+    cargo build --release --verbose --locked -p "$CRATE"
+    readonly BIN="$TARGET_DIR/release/$CRATE"
+fi
 [[ -f "$BIN" ]] || die "$BIN was not produced"
 
 # `CURSEFORGE_API_KEY` is read by `crates/curseforge/build.rs` at compile time.
@@ -200,12 +213,13 @@ if wants deb; then
     # `--no-build`: the release build above is the one that gets packaged, so
     # this cannot rebuild it differently (or fail halfway through, after the
     # slow part).
-    cargo deb -p "$CRATE" --no-build
-    # cargo-deb writes into `<target-dir>/debian/`. Note the filename: it maps the
-    # Cargo version's `-` to `~`, because a Debian version may only carry one `-`
-    # (the revision separator). `0.1.0-alpha.2` therefore packages as
-    # `0.1.0~alpha.2-1`, which is *not* the string in `app/Cargo.toml`.
-    find "$TARGET_DIR/debian" -maxdepth 1 -name "${CRATE}_*.deb" -exec cp {} "$OUT/" \;
+    if [[ -n "$CARGO_TARGET" ]]; then
+        cargo deb -p "$CRATE" --no-build --target "$CARGO_TARGET"
+        find "$TARGET_DIR/$CARGO_TARGET/debian" -maxdepth 1 -name "${CRATE}_*.deb" -exec cp {} "$OUT/" \;
+    else
+        cargo deb -p "$CRATE" --no-build
+        find "$TARGET_DIR/debian" -maxdepth 1 -name "${CRATE}_*.deb" -exec cp {} "$OUT/" \;
+    fi
     ls -1 "$OUT"/${CRATE}_*.deb
 fi
 
@@ -317,6 +331,7 @@ APPRUN
     case "$ARCH" in
     x86_64) UPDATER_ARCH=amd64 ;;
     aarch64) UPDATER_ARCH=aarch64 ;;
+    armv7l | armhf | arm) UPDATER_ARCH=armv7 ;;
     *) die "no update-bundle name for architecture '$ARCH'" ;;
     esac
 
@@ -352,6 +367,36 @@ APPRUN
             die "failed to sign the Linux update bundles"
     else
         note "CONIC_UPDATE_SIGNING_KEY is unset; the update bundles are unsigned."
+    fi
+fi
+
+if wants portable && ! wants appimage; then
+    case "${CARGO_TARGET:-$(uname -m)}" in
+    x86_64*) UPDATER_ARCH=amd64 ;;
+    aarch64*) UPDATER_ARCH=aarch64 ;;
+    armv7* | arm*) UPDATER_ARCH=armv7 ;;
+    *) die "no update-bundle name for target '${CARGO_TARGET:-$(uname -m)}'" ;;
+    esac
+
+    step "Building the portable tarball"
+    readonly PORTABLE_DIR="$OUT/.portable"
+    readonly PORTABLE_TARBALL="$OUT/${CRATE}_${VERSION}_${UPDATER_ARCH}.tar.gz"
+    rm -rf "$PORTABLE_DIR"
+    mkdir -p "$PORTABLE_DIR"
+    install -m755 "$BIN" "$PORTABLE_DIR/$CRATE"
+    printf 'portable\n' > "$PORTABLE_DIR/update-policy"
+    install -m644 "$ROOT/LICENSE" "$PORTABLE_DIR/LICENSE"
+    rm -f "$PORTABLE_TARBALL"
+    tar -C "$PORTABLE_DIR" -czf "$PORTABLE_TARBALL" "$CRATE" update-policy LICENSE
+    rm -rf "$PORTABLE_DIR"
+    ls -lh "$PORTABLE_TARBALL"
+
+    if [[ -n "${CONIC_UPDATE_SIGNING_KEY:-}" ]]; then
+        step "Signing the Linux portable tarball"
+        (cd "$ROOT" && cargo run --release --locked -p update-sign -- "$PORTABLE_TARBALL") ||
+            die "failed to sign the Linux portable tarball"
+    else
+        note "CONIC_UPDATE_SIGNING_KEY is unset; the portable tarball is unsigned."
     fi
 fi
 

@@ -324,6 +324,8 @@ fn collect_candidates(options: &ScanOptions) -> Vec<PathBuf> {
     push_macos_candidates(&mut candidates);
     #[cfg(target_os = "linux")]
     push_linux_candidates(&mut candidates);
+    #[cfg(target_os = "freebsd")]
+    push_freebsd_candidates(&mut candidates);
 
     push_minecraft_candidates(&mut candidates);
 
@@ -505,6 +507,34 @@ fn push_linux_candidates(candidates: &mut Vec<PathBuf>) {
     }
 }
 
+#[cfg(target_os = "freebsd")]
+fn push_freebsd_candidates(candidates: &mut Vec<PathBuf>) {
+    // FreeBSD ports/pkg install OpenJDK distributions directly under /usr/local
+    // as `openjdk8`, `openjdk11`, `openjdk17`, `openjdk21`, `bootstrap-openjdk*`.
+    let local = Path::new("/usr/local");
+    if let Ok(entries) = fs::read_dir(local) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if path.is_dir()
+                && (name.starts_with("openjdk") || name.starts_with("bootstrap-openjdk"))
+            {
+                push_home_candidate(candidates, &path);
+            }
+        }
+    }
+    push_home_subdirs(candidates, Path::new("/usr/local/lib/jvm"));
+    if let Some(home) = home_dir() {
+        push_home_subdirs(
+            candidates,
+            &home.join(".sdkman").join("candidates").join("java"),
+        );
+        push_home_subdirs(candidates, &home.join(".jdks"));
+    }
+}
+
 #[cfg(target_os = "macos")]
 fn push_macos_candidates(candidates: &mut Vec<PathBuf>) {
     push_mac_jvm_candidates(candidates, Path::new("/Library/Java/JavaVirtualMachines"));
@@ -553,7 +583,7 @@ fn minecraft_runtime_roots() -> Vec<PathBuf> {
             );
         }
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     if let Some(home) = home_dir() {
         roots.push(home.join(".minecraft").join("runtime"));
     }

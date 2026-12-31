@@ -58,6 +58,14 @@ pub struct LaunchOptions {
 
     pub disabled_java_runtimes: Vec<String>,
 
+    pub disable_auto_lwjgl_patch: bool,
+
+    pub use_system_glfw: bool,
+
+    pub use_system_openal: bool,
+
+    pub custom_native_library_dir: String,
+
     pub download: DownloadConfig,
 }
 

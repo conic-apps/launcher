@@ -248,6 +248,10 @@ impl SettingsBinding {
             ignore_invalid_certs: config.launch.ignore_invalid_minecraft_certificates,
             ignore_patch_discrepancies: config.launch.ignore_patch_discrepancies,
             skip_file_check: config.launch.skip_check_files,
+            disable_auto_lwjgl_patch: config.launch.disable_auto_lwjgl_patch,
+            use_system_glfw: config.launch.use_system_glfw,
+            use_system_openal: config.launch.use_system_openal,
+            custom_native_library_dir: &config.launch.custom_native_library_dir,
         };
         let jvm = JvmConfig {
             prefer_mojang_java: config.prefer_mojang_java,
@@ -540,6 +544,10 @@ impl SettingsBinding {
             }
             Game::IgnorePatchDiscrepancies(ignore) => launch.ignore_patch_discrepancies = ignore,
             Game::SkipFileCheck(skip) => launch.skip_check_files = skip,
+            Game::DisableAutoLwjglPatch(disable) => launch.disable_auto_lwjgl_patch = disable,
+            Game::UseSystemGlfw(use_sys) => launch.use_system_glfw = use_sys,
+            Game::UseSystemOpenal(use_sys) => launch.use_system_openal = use_sys,
+            Game::CustomNativeLibraryDir(dir) => launch.custom_native_library_dir = dir,
             Game::ResetAdvanced => {
                 let defaults = config::launch::LaunchConfig::default();
                 let launch = &mut shared.config.launch;
@@ -550,6 +558,13 @@ impl SettingsBinding {
                 launch.wrap_command = defaults.wrap_command;
                 launch.execute_before_launch = defaults.execute_before_launch;
                 launch.execute_after_launch = defaults.execute_after_launch;
+                launch.ignore_invalid_minecraft_certificates =
+                    defaults.ignore_invalid_minecraft_certificates;
+                launch.ignore_patch_discrepancies = defaults.ignore_patch_discrepancies;
+                launch.disable_auto_lwjgl_patch = defaults.disable_auto_lwjgl_patch;
+                launch.use_system_glfw = defaults.use_system_glfw;
+                launch.use_system_openal = defaults.use_system_openal;
+                launch.custom_native_library_dir = defaults.custom_native_library_dir;
             }
         }
 

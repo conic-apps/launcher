@@ -31,7 +31,7 @@ pub fn platform_base() -> PathBuf {
         }
         OsFamily::Macos => PathBuf::from(std::env::var("HOME").expect("Could not find home"))
             .join("Library/Application Support"),
-        OsFamily::Linux => std::env::var("XDG_DATA_HOME")
+        OsFamily::Linux | OsFamily::FreeBsd => std::env::var("XDG_DATA_HOME")
             .ok()
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)

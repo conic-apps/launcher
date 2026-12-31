@@ -43,7 +43,7 @@ use platform::{OsFamily, PLATFORM_INFO};
 use shared::{ChangeReporter, Sink};
 use statistics::{StatisticsProfile, record_launch};
 use storage::LOCATIONS;
-use version::{Version, resolve_version};
+use version::{ResolveOptions, Version, resolve_version_with_options};
 
 mod complete;
 pub mod crash;
@@ -108,6 +108,7 @@ pub async fn launch(options: LaunchOptions, instance: Instance, sink: LaunchSink
                 &minecraft_location,
                 progress.clone(),
                 options.prefer_mojang_java,
+                options.disable_auto_lwjgl_patch,
                 &options.download,
             ),
         )
@@ -122,12 +123,18 @@ pub async fn launch(options: LaunchOptions, instance: Instance, sink: LaunchSink
         "Resolving {requested_version_id} from {}",
         minecraft_location.root.display()
     );
+    if !options.disable_auto_lwjgl_patch {
+        install::natives::refresh_manifest().await;
+    }
     let version_json_path = minecraft_location.get_version_json(&requested_version_id);
     let raw_version_json = tokio::fs::read_to_string(&version_json_path).await?;
-    let resolved_version = resolve_version(
+    let resolved_version = resolve_version_with_options(
         &Version::from_str(&raw_version_json)?,
         &minecraft_location,
         &[],
+        ResolveOptions {
+            disable_auto_lwjgl_patch: options.disable_auto_lwjgl_patch,
+        },
     )?;
     info!(
         "Resolved {} to {} (main class {:?})",
@@ -248,8 +255,7 @@ async fn spawn_minecraft_process(
         let mut chmod = Command::new("chmod");
         chmod.args(["+x", script_path.to_string_lossy().to_string().as_ref()]);
         // A failed `chmod` (read-only mount, filesystem without the bit) leaves
-        // a non-executable script whose only symptom is the `bash` spawn
-        // failing.
+        // a non-executable script whose only symptom is the shell spawn failing.
         let chmod_status = chmod.status()?;
         if !chmod_status.success() {
             log::warn!(
@@ -257,7 +263,10 @@ async fn spawn_minecraft_process(
                 script_path.display()
             );
         }
-        let mut command = std::process::Command::new("bash");
+        // Run via POSIX `sh` rather than `bash`: the script only uses POSIX
+        // syntax and FreeBSD (as well as minimal Linux images) does not ship
+        // `bash` in base.
+        let mut command = std::process::Command::new("sh");
         command.arg(script_path);
         command
     }

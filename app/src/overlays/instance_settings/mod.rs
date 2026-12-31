@@ -88,6 +88,10 @@ pub struct InstanceSettingsConfig<'a> {
     pub after_launch: &'a str,
     pub ignore_invalid_certs: bool,
     pub ignore_patch_discrepancies: bool,
+    pub disable_auto_lwjgl_patch: bool,
+    pub use_system_glfw: bool,
+    pub use_system_openal: bool,
+    pub custom_native_library_dir: &'a str,
     /// The launcher's own setting disables the two window-size inputs, not the
     /// instance's.
     pub launch_fullscreen: bool,
@@ -109,6 +113,10 @@ impl InstanceSettingsConfig<'_> {
             || !self.after_launch.is_empty()
             || self.ignore_invalid_certs
             || self.ignore_patch_discrepancies
+            || self.disable_auto_lwjgl_patch
+            || self.use_system_glfw
+            || self.use_system_openal
+            || !self.custom_native_library_dir.is_empty()
     }
 }
 
@@ -494,13 +502,49 @@ impl<'a> InstanceSettings<'a> {
             )
             .push(
                 SettingItem::new(tokens, instance_settings::ignore_patch_discrepancies())
-                    .group_last(true)
                     .description(instance_settings::adds_dfml_ignorepatchdiscrepancies_true_to_jvm_arguments())
                     .trailing(
                         Switch::new(tokens)
                             .checked(config.ignore_patch_discrepancies)
                             .on_toggle(Message::IgnorePatchDiscrepanciesToggled(
                                 !config.ignore_patch_discrepancies,
+                            )),
+                    ),
+            )
+            .push(
+                SettingItem::new(tokens, instance_settings::use_system_glfw())
+                    .description(instance_settings::use_system_glfw_description())
+                    .trailing(
+                        Switch::new(tokens)
+                            .checked(config.use_system_glfw)
+                            .on_toggle(Message::UseSystemGlfwToggled(!config.use_system_glfw)),
+                    ),
+            )
+            .push(
+                SettingItem::new(tokens, instance_settings::use_system_openal())
+                    .description(instance_settings::use_system_openal_description())
+                    .trailing(
+                        Switch::new(tokens)
+                            .checked(config.use_system_openal)
+                            .on_toggle(Message::UseSystemOpenalToggled(!config.use_system_openal)),
+                    ),
+            )
+            .push(text_row(
+                tokens,
+                instance_settings::custom_native_library_dir(),
+                instance_settings::custom_native_library_dir_description(),
+                config.custom_native_library_dir,
+                Message::CustomNativeLibraryDirChanged,
+            ))
+            .push(
+                SettingItem::new(tokens, instance_settings::disable_auto_lwjgl_patch())
+                    .group_last(true)
+                    .description(instance_settings::disable_auto_lwjgl_patch_description())
+                    .trailing(
+                        Switch::new(tokens)
+                            .checked(config.disable_auto_lwjgl_patch)
+                            .on_toggle(Message::DisableAutoLwjglPatchToggled(
+                                !config.disable_auto_lwjgl_patch,
                             )),
                     ),
             );
@@ -603,6 +647,10 @@ pub enum Message {
     AfterLaunchChanged(String),
     IgnoreInvalidCertsToggled(bool),
     IgnorePatchDiscrepanciesToggled(bool),
+    DisableAutoLwjglPatchToggled(bool),
+    UseSystemGlfwToggled(bool),
+    UseSystemOpenalToggled(bool),
+    CustomNativeLibraryDirChanged(String),
     AdvancedReset,
     OpenGameLogFolder,
     RepairInstall,

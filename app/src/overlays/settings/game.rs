@@ -50,6 +50,10 @@ pub struct GameConfig<'a> {
     pub ignore_invalid_certs: bool,
     pub ignore_patch_discrepancies: bool,
     pub skip_file_check: bool,
+    pub disable_auto_lwjgl_patch: bool,
+    pub use_system_glfw: bool,
+    pub use_system_openal: bool,
+    pub custom_native_library_dir: &'a str,
 }
 
 impl Default for GameConfig<'_> {
@@ -72,6 +76,10 @@ impl Default for GameConfig<'_> {
             ignore_invalid_certs: false,
             ignore_patch_discrepancies: false,
             skip_file_check: false,
+            disable_auto_lwjgl_patch: false,
+            use_system_glfw: false,
+            use_system_openal: false,
+            custom_native_library_dir: "",
         }
     }
 }
@@ -122,6 +130,10 @@ impl<'a> SettingsGame<'a> {
             || !self.config.after_launch.is_empty()
             || self.config.ignore_invalid_certs
             || self.config.ignore_patch_discrepancies
+            || self.config.disable_auto_lwjgl_patch
+            || self.config.use_system_glfw
+            || self.config.use_system_openal
+            || !self.config.custom_native_library_dir.is_empty()
     }
 
     pub fn view(&self, tokens: Tokens) -> Element<'a, Message> {
@@ -279,6 +291,42 @@ impl<'a> SettingsGame<'a> {
                     ),
             )
             .push(
+                SettingItem::new(tokens, game::use_system_glfw())
+                    .description(game::use_system_glfw_description())
+                    .trailing(
+                        Switch::new(tokens)
+                            .checked(self.config.use_system_glfw)
+                            .on_toggle(Message::UseSystemGlfw(!self.config.use_system_glfw)),
+                    ),
+            )
+            .push(
+                SettingItem::new(tokens, game::use_system_openal())
+                    .description(game::use_system_openal_description())
+                    .trailing(
+                        Switch::new(tokens)
+                            .checked(self.config.use_system_openal)
+                            .on_toggle(Message::UseSystemOpenal(!self.config.use_system_openal)),
+                    ),
+            )
+            .push(advanced_text_row(
+                tokens,
+                game::custom_native_library_dir(),
+                game::custom_native_library_dir_description(),
+                self.config.custom_native_library_dir,
+                Message::CustomNativeLibraryDir,
+            ))
+            .push(
+                SettingItem::new(tokens, game::disable_auto_lwjgl_patch())
+                    .description(game::disable_auto_lwjgl_patch_description())
+                    .trailing(
+                        Switch::new(tokens)
+                            .checked(self.config.disable_auto_lwjgl_patch)
+                            .on_toggle(Message::DisableAutoLwjglPatch(
+                                !self.config.disable_auto_lwjgl_patch,
+                            )),
+                    ),
+            )
+            .push(
                 SettingItem::new(tokens, game::skip_game_file_check())
                     .group_last(true)
                     .trailing(
@@ -362,7 +410,11 @@ pub enum Message {
     IgnoreInvalidCerts(bool),
     IgnorePatchDiscrepancies(bool),
     SkipFileCheck(bool),
-    /// Nine keys go back to their defaults in one save.
+    DisableAutoLwjglPatch(bool),
+    UseSystemGlfw(bool),
+    UseSystemOpenal(bool),
+    CustomNativeLibraryDir(String),
+    /// Resets every advanced launch key back to its default in one save.
     ResetAdvanced,
 }
 

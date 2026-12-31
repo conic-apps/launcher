@@ -1538,6 +1538,158 @@ pub mod game {
         "Opakuj polecenie",         // pl_pl
         "Wrap command",             // en_us
     ];
+
+    pub fn use_system_glfw() -> &'static str {
+        pick(&TABLE_USE_SYSTEM_GLFW, active())
+    }
+
+    static TABLE_USE_SYSTEM_GLFW: [&str; Lang::COUNT] = [
+        "使用系统 GLFW",                    // zh_cn
+        "使用系統 GLFW",                    // zh_tw
+        "システムの GLFW を使用",           // ja_jp
+        "시스템 GLFW 사용",                 // ko_kr
+        "System-GLFW verwenden",            // de_de
+        "Utiliser le GLFW du système",      // fr_fr
+        "Usar GLFW del sistema",            // es_es
+        "Usar GLFW do sistema",             // pt_br
+        "Использовать системный GLFW",      // ru_ru
+        "Sistem GLFW kütüphanesini kullan", // tr_tr
+        "Użyj systemowego GLFW",            // pl_pl
+        "Use system GLFW",                  // en_us
+    ];
+
+    pub fn use_system_glfw_description() -> &'static str {
+        pick(&TABLE_USE_SYSTEM_GLFW_DESCRIPTION, active())
+    }
+
+    static TABLE_USE_SYSTEM_GLFW_DESCRIPTION: [&str; Lang::COUNT] = [
+        "通过 -Dorg.lwjgl.glfw.libname 指向系统安装的 GLFW 动态库", // zh_cn
+        "透過 -Dorg.lwjgl.glfw.libname 指向系統安裝的 GLFW 動態庫", // zh_tw
+        "-Dorg.lwjgl.glfw.libname でシステムにインストールされた GLFW を使用します", // ja_jp
+        "-Dorg.lwjgl.glfw.libname을 통해 시스템에 설치된 GLFW를 사용합니다", // ko_kr
+        "Verwendet das systemweite GLFW über -Dorg.lwjgl.glfw.libname", // de_de
+        "Utilise le GLFW installé sur le système via -Dorg.lwjgl.glfw.libname", // fr_fr
+        "Apunta al GLFW instalado en el sistema mediante -Dorg.lwjgl.glfw.libname", // es_es
+        "Usa o GLFW instalado no sistema via -Dorg.lwjgl.glfw.libname", // pt_br
+        "Использует системную библиотеку GLFW через -Dorg.lwjgl.glfw.libname", // ru_ru
+        "-Dorg.lwjgl.glfw.libname ile sistemde kurulu GLFW kütüphanesini kullanır", // tr_tr
+        "Wskazuje systemową bibliotekę GLFW przez -Dorg.lwjgl.glfw.libname", // pl_pl
+        "Points LWJGL to the system-installed GLFW library via -Dorg.lwjgl.glfw.libname", // en_us
+    ];
+
+    pub fn use_system_openal() -> &'static str {
+        pick(&TABLE_USE_SYSTEM_OPENAL, active())
+    }
+
+    static TABLE_USE_SYSTEM_OPENAL: [&str; Lang::COUNT] = [
+        "使用系统 OpenAL",                    // zh_cn
+        "使用系統 OpenAL",                    // zh_tw
+        "システムの OpenAL を使用",           // ja_jp
+        "시스템 OpenAL 사용",                 // ko_kr
+        "System-OpenAL verwenden",            // de_de
+        "Utiliser l'OpenAL du système",       // fr_fr
+        "Usar OpenAL del sistema",            // es_es
+        "Usar OpenAL do sistema",             // pt_br
+        "Использовать системный OpenAL",      // ru_ru
+        "Sistem OpenAL kütüphanesini kullan", // tr_tr
+        "Użyj systemowego OpenAL",            // pl_pl
+        "Use system OpenAL",                  // en_us
+    ];
+
+    pub fn use_system_openal_description() -> &'static str {
+        pick(&TABLE_USE_SYSTEM_OPENAL_DESCRIPTION, active())
+    }
+
+    static TABLE_USE_SYSTEM_OPENAL_DESCRIPTION: [&str; Lang::COUNT] = [
+        "通过 -Dorg.lwjgl.openal.libname 指向系统安装的 OpenAL 动态库", // zh_cn
+        "透過 -Dorg.lwjgl.openal.libname 指向系統安裝的 OpenAL 動態庫", // zh_tw
+        "-Dorg.lwjgl.openal.libname でシステムにインストールされた OpenAL を使用します", // ja_jp
+        "-Dorg.lwjgl.openal.libname을 통해 시스템에 설치된 OpenAL을 사용합니다", // ko_kr
+        "Verwendet das systemweite OpenAL über -Dorg.lwjgl.openal.libname", // de_de
+        "Utilise l'OpenAL installé sur le système via -Dorg.lwjgl.openal.libname", // fr_fr
+        "Apunta al OpenAL instalado en el sistema mediante -Dorg.lwjgl.openal.libname", // es_es
+        "Usa o OpenAL instalado no sistema via -Dorg.lwjgl.openal.libname", // pt_br
+        "Использует системную библиотеку OpenAL через -Dorg.lwjgl.openal.libname", // ru_ru
+        "-Dorg.lwjgl.openal.libname ile sistemde kurulu OpenAL kütüphanesini kullanır", // tr_tr
+        "Wskazuje systemową bibliotekę OpenAL przez -Dorg.lwjgl.openal.libname", // pl_pl
+        "Points LWJGL to the system-installed OpenAL library via -Dorg.lwjgl.openal.libname", // en_us
+    ];
+
+    pub fn custom_native_library_dir() -> &'static str {
+        pick(&TABLE_CUSTOM_NATIVE_LIBRARY_DIR, active())
+    }
+
+    static TABLE_CUSTOM_NATIVE_LIBRARY_DIR: [&str; Lang::COUNT] = [
+        "自定义原生库目录",                         // zh_cn
+        "自訂原生函式庫目錄",                       // zh_tw
+        "カスタムネイティブライブラリディレクトリ", // ja_jp
+        "사용자 지정 네이티브 라이브러리 디렉터리", // ko_kr
+        "Benutzerdefiniertes Native-Verzeichnis",   // de_de
+        "Répertoire de bibliothèques natives",      // fr_fr
+        "Directorio de bibliotecas nativas",        // es_es
+        "Diretório de bibliotecas nativas",         // pt_br
+        "Каталог нативных библиотек",               // ru_ru
+        "Özel yerel kütüphane dizini",              // tr_tr
+        "Własny katalog bibliotek natywnych",       // pl_pl
+        "Custom native library directory",          // en_us
+    ];
+
+    pub fn custom_native_library_dir_description() -> &'static str {
+        pick(&TABLE_CUSTOM_NATIVE_LIBRARY_DIR_DESCRIPTION, active())
+    }
+
+    static TABLE_CUSTOM_NATIVE_LIBRARY_DIR_DESCRIPTION: [&str; Lang::COUNT] = [
+        "注入 -Dorg.lwjgl.librarypath 并前置到 java.library.path", // zh_cn
+        "注入 -Dorg.lwjgl.librarypath 並前置到 java.library.path", // zh_tw
+        "-Dorg.lwjgl.librarypath と java.library.path の先頭に追加します", // ja_jp
+        "-Dorg.lwjgl.librarypath를 설정하고 java.library.path 앞에 추가합니다", // ko_kr
+        "Setzt -Dorg.lwjgl.librarypath und stellt es java.library.path voran", // de_de
+        "Définit -Dorg.lwjgl.librarypath et l'ajoute avant java.library.path", // fr_fr
+        "Establece -Dorg.lwjgl.librarypath y lo antepone a java.library.path", // es_es
+        "Define -Dorg.lwjgl.librarypath e adiciona antes de java.library.path", // pt_br
+        "Задаёт -Dorg.lwjgl.librarypath и добавляет путь в начало java.library.path", // ru_ru
+        "-Dorg.lwjgl.librarypath ayarlar ve java.library.path başına ekler", // tr_tr
+        "Ustawia -Dorg.lwjgl.librarypath i dodaje na początek java.library.path", // pl_pl
+        "Sets -Dorg.lwjgl.librarypath and prepends it to java.library.path", // en_us
+    ];
+
+    pub fn disable_auto_lwjgl_patch() -> &'static str {
+        pick(&TABLE_DISABLE_AUTO_LWJGL_PATCH, active())
+    }
+
+    static TABLE_DISABLE_AUTO_LWJGL_PATCH: [&str; Lang::COUNT] = [
+        "禁用自动 LWJGL 补丁",                      // zh_cn
+        "停用自動 LWJGL 修補",                      // zh_tw
+        "自動 LWJGL パッチを無効化",                // ja_jp
+        "자동 LWJGL 패치 비활성화",                 // ko_kr
+        "Automatischen LWJGL-Patch deaktivieren",   // de_de
+        "Désactiver le patch LWJGL automatique",    // fr_fr
+        "Desactivar parche automático de LWJGL",    // es_es
+        "Desativar patch automático do LWJGL",      // pt_br
+        "Отключить автопатч LWJGL",                 // ru_ru
+        "Otomatik LWJGL yamasını devre dışı bırak", // tr_tr
+        "Wyłącz automatyczną łatkę LWJGL",          // pl_pl
+        "Disable automatic LWJGL patching",         // en_us
+    ];
+
+    pub fn disable_auto_lwjgl_patch_description() -> &'static str {
+        pick(&TABLE_DISABLE_AUTO_LWJGL_PATCH_DESCRIPTION, active())
+    }
+
+    static TABLE_DISABLE_AUTO_LWJGL_PATCH_DESCRIPTION: [&str; Lang::COUNT] = [
+        "跳过针对 ARM Linux 和 FreeBSD 的原生库自动替换，按原始 version.json 启动", // zh_cn
+        "跳過針對 ARM Linux 和 FreeBSD 的原生函式庫自動替換，按原始 version.json 啟動", // zh_tw
+        "ARM Linux / FreeBSD 向けのネイティブ自動置換を行わず元の version.json を使用します", // ja_jp
+        "ARM Linux 및 FreeBSD용 네이티브 자동 교체를 건너뛰고 원본 version.json을 사용합니다", // ko_kr
+        "Überspringt automatische LWJGL-Ersetzungen für ARM-Linux und FreeBSD", // de_de
+        "Ignore le remplacement automatique de LWJGL pour ARM Linux et FreeBSD", // fr_fr
+        "Omite el reemplazo automático de LWJGL para ARM Linux y FreeBSD",      // es_es
+        "Ignora a substituição automática do LWJGL para ARM Linux e FreeBSD",   // pt_br
+        "Отключает автоматическую подмену LWJGL для ARM Linux и FreeBSD",       // ru_ru
+        "ARM Linux ve FreeBSD için otomatik LWJGL değişimini atlar",            // tr_tr
+        "Pomija automatyczną podmianę LWJGL dla ARM Linux i FreeBSD",           // pl_pl
+        "Skips automatic LWJGL native substitution on ARM Linux and FreeBSD",   // en_us
+    ];
 }
 
 /// SettingsGeneral strings.

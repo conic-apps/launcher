@@ -210,6 +210,106 @@ jobs:
             ${{ github.workspace }}/target/package/*.tar.gz
             ${{ github.workspace }}/target/package/*.tar.gz.sig
 
+  build-linux-armv7:
+    needs: [get-version]
+    if: github.event_name != 'push' || needs.get-version.outputs.version_changed == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install armhf cross-build dependencies
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential ca-certificates pkg-config dpkg-dev \
+            gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf \
+            libfontconfig1-dev:armhf libasound2-dev:armhf libudev-dev:armhf
+
+      - name: install Rust stable with armv7 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-gnueabihf
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: install cargo-deb
+        run: cargo install --locked cargo-deb
+
+      - name: Build armv7 deb and portable tarball
+        env:
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_PATH: /usr/lib/arm-linux-gnueabihf/pkgconfig
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+          CC_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-gcc
+          CXX_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-g++
+          CONIC_UPDATE_SIGNING_KEY: ${{ secrets.CONIC_UPDATE_SIGNING_KEY }}
+          CONIC_UPDATE_SIGNING_KEY_PASSWORD: ${{ secrets.CONIC_UPDATE_SIGNING_KEY_PASSWORD }}
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          BUILD_API_KEY: ${{ secrets.BUILD_API_KEY }}
+        run: packaging/linux/package.sh --target armv7-unknown-linux-gnueabihf deb portable
+
+      - name: Upload armv7 bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: Linux armv7 bundles
+          path: |
+            ${{ github.workspace }}/target/package/*.deb
+            ${{ github.workspace }}/target/package/*.tar.gz
+            ${{ github.workspace }}/target/package/*.tar.gz.sig
+
+  build-freebsd:
+    needs: [get-version]
+    if: github.event_name != 'push' || needs.get-version.outputs.version_changed == 'true'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: "ubuntu-22.04"
+            arch: "amd64"
+            vm_arch: "x86-64"
+          - platform: "ubuntu-22.04-arm"
+            arch: "arm64"
+            vm_arch: "aarch64"
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build FreeBSD portable tarball in FreeBSD 14.2 VM
+        uses: vmactions/freebsd-vm@v1
+        env:
+          CONIC_UPDATE_SIGNING_KEY: ${{ secrets.CONIC_UPDATE_SIGNING_KEY }}
+          CONIC_UPDATE_SIGNING_KEY_PASSWORD: ${{ secrets.CONIC_UPDATE_SIGNING_KEY_PASSWORD }}
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          BUILD_API_KEY: ${{ secrets.BUILD_API_KEY }}
+        with:
+          release: "14.2"
+          arch: ${{ matrix.vm_arch }}
+          mem: 8G
+          prepare: |
+            pkg install -y rust pkgconf fontconfig vulkan-loader libxkbcommon wayland libX11 libxcb libXcursor libXi libXrender ca_root_nss
+          run: |
+            sh packaging/freebsd/package.sh
+
+      - name: Upload FreeBSD bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: FreeBSD portable(${{ matrix.arch }})
+          path: |
+            ${{ github.workspace }}/target/package/*_freebsd_*.tar.gz
+            ${{ github.workspace }}/target/package/*_freebsd_*.tar.gz.sig
+
   # One job per architecture, each building natively on its own runner.
   #
   # A single Apple Silicon runner with `rustup target add x86_64-apple-darwin`
@@ -522,7 +622,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [build-linux, build-macos, build-windows, get-version]
+    needs: [build-linux, build-linux-armv7, build-freebsd, build-macos, build-windows, get-version]
     permissions:
       contents: write
     runs-on: ubuntu-22.04

@@ -89,3 +89,50 @@ jobs:
 
       - name: Run cargo test
         run: cargo test --workspace --verbose --all-targets
+
+  check-freebsd:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Run clippy and tests on FreeBSD 14.2
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "14.2"
+          mem: 6G
+          prepare: |
+            pkg install -y rust pkgconf fontconfig vulkan-loader libxkbcommon wayland libX11 libxcb libXcursor libXi libXrender
+          run: |
+            cargo clippy --workspace --all-targets -- -D warnings
+            cargo test --workspace --verbose --all-targets
+
+  check-linux-armv7:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install armhf cross-compilation toolchain
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config \
+            libfontconfig1-dev:armhf libasound2-dev:armhf libudev-dev:armhf
+
+      - name: install Rust stable with armv7 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-gnueabihf
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check armv7-unknown-linux-gnueabihf
+        env:
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_PATH: /usr/lib/arm-linux-gnueabihf/pkgconfig
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+        run: cargo check --workspace --target armv7-unknown-linux-gnueabihf

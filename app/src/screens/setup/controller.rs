@@ -592,8 +592,9 @@ pub fn abandoned_notice(reopen: impl FnOnce() + Send + 'static) -> Notice {
 
 /// Whether this machine can have a Java runtime downloaded for it.
 ///
-/// The Mojang runtimes are published for x86-64 and arm64 on Windows and macOS,
-/// and for x86-64 only on Linux.
+/// Mojang publishes runtimes for x86-64 and arm64 on Windows and macOS and
+/// x86-64 on Linux; `api.conicmc.app/meta/v1/java` supplies Linux arm64 and
+/// arm32 runtimes. FreeBSD relies on system OpenJDK packages.
 fn jvm_auto_install_supported() -> bool {
     let platform = &platform::PLATFORM_INFO;
 
@@ -602,7 +603,11 @@ fn jvm_auto_install_supported() -> bool {
             platform.arch,
             platform::OsArch::X64 | platform::OsArch::Aarch64
         ),
-        platform::OsFamily::Linux => platform.arch == platform::OsArch::X64,
+        platform::OsFamily::Linux => matches!(
+            platform.arch,
+            platform::OsArch::X64 | platform::OsArch::Aarch64 | platform::OsArch::Arm
+        ),
+        platform::OsFamily::FreeBsd => false,
     }
 }
 
@@ -735,6 +740,10 @@ fn apply_game(message: game::Message, shared: &mut Shared) {
         Game::IgnoreInvalidCerts(ignore) => launch.ignore_invalid_minecraft_certificates = ignore,
         Game::IgnorePatchDiscrepancies(ignore) => launch.ignore_patch_discrepancies = ignore,
         Game::SkipFileCheck(skip) => launch.skip_check_files = skip,
+        Game::DisableAutoLwjglPatch(disable) => launch.disable_auto_lwjgl_patch = disable,
+        Game::UseSystemGlfw(use_sys) => launch.use_system_glfw = use_sys,
+        Game::UseSystemOpenal(use_sys) => launch.use_system_openal = use_sys,
+        Game::CustomNativeLibraryDir(dir) => launch.custom_native_library_dir = dir,
         Game::ResetAdvanced => {
             let defaults = config::launch::LaunchConfig::default();
             let launch = &mut shared.config.launch;
@@ -748,6 +757,10 @@ fn apply_game(message: game::Message, shared: &mut Shared) {
             launch.ignore_invalid_minecraft_certificates =
                 defaults.ignore_invalid_minecraft_certificates;
             launch.ignore_patch_discrepancies = defaults.ignore_patch_discrepancies;
+            launch.disable_auto_lwjgl_patch = defaults.disable_auto_lwjgl_patch;
+            launch.use_system_glfw = defaults.use_system_glfw;
+            launch.use_system_openal = defaults.use_system_openal;
+            launch.custom_native_library_dir = defaults.custom_native_library_dir;
         }
     }
 }

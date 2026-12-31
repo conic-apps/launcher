@@ -55,6 +55,20 @@ pub struct LaunchConfig {
     pub skip_check_files: bool,
 
     pub quit_app_after_launch: bool,
+
+    /// Disables automatic LWJGL/native library patching for non-x86_64/FreeBSD
+    /// hosts, keeping raw `version.json` entries intact.
+    pub disable_auto_lwjgl_patch: bool,
+
+    /// Points LWJGL 3 at the system GLFW library via `-Dorg.lwjgl.glfw.libname`.
+    pub use_system_glfw: bool,
+
+    /// Points LWJGL 3 at the system OpenAL library via `-Dorg.lwjgl.openal.libname`.
+    pub use_system_openal: bool,
+
+    /// Optional directory containing custom native libraries (`-Dorg.lwjgl.librarypath`
+    /// and prepended to `-Djava.library.path`).
+    pub custom_native_library_dir: String,
 }
 
 impl Default for LaunchConfig {
@@ -80,6 +94,10 @@ impl Default for LaunchConfig {
             skip_refresh_account: false,
             skip_check_files: false,
             quit_app_after_launch: false,
+            disable_auto_lwjgl_patch: false,
+            use_system_glfw: false,
+            use_system_openal: false,
+            custom_native_library_dir: String::new(),
         }
     }
 }

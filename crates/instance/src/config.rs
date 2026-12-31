@@ -99,6 +99,14 @@ pub struct InstanceLaunchConfig {
     pub skip_check_files: Option<bool>,
 
     pub quit_app_after_launch: Option<bool>,
+
+    pub disable_auto_lwjgl_patch: Option<bool>,
+
+    pub use_system_glfw: Option<bool>,
+
+    pub use_system_openal: Option<bool>,
+
+    pub custom_native_library_dir: Option<String>,
 }
 
 #[derive(Clone, Deserialize, Serialize, Default)]

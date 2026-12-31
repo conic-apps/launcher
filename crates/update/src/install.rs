@@ -131,6 +131,8 @@ fn policy_candidates() -> Vec<PathBuf> {
     }
     #[cfg(target_os = "linux")]
     paths.push(PathBuf::from("/usr/share/conic-launcher").join(POLICY_FILE));
+    #[cfg(target_os = "freebsd")]
+    paths.push(PathBuf::from("/usr/local/share/conic-launcher").join(POLICY_FILE));
     paths
 }
 
