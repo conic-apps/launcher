@@ -1,5 +1,5 @@
 PORTNAME=	conic-launcher
-DISTVERSION=	0.1.0-alpha.12
+DISTVERSION=	0.1.0-alpha.13
 CATEGORIES=	games
 
 MAINTAINER=	dev@conicmc.app
