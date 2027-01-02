@@ -186,6 +186,7 @@ impl<'a> NavItem<'a> {
             .push(
                 text(self.label)
                     .size(NAV_LABEL_SIZE)
+                    .font(tokens.body_font())
                     .color(ink)
                     .width(Length::Fill),
             );
@@ -268,10 +269,7 @@ impl<'a> SettingsSection<'a> {
                 container(
                     text(self.title)
                         .size(SECTION_TITLE_SIZE)
-                        .font(iced::Font {
-                            weight: tokens.font_weight_normal,
-                            ..iced::Font::default()
-                        })
+                        .font(tokens.body_font())
                         .color(tokens.text)
                         .width(Length::Fill)
                         .align_y(iced::alignment::Vertical::Center),

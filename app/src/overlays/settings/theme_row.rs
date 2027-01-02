@@ -210,6 +210,7 @@ impl ThemeSwatch {
             .push(
                 text(self.label)
                     .size(LABEL_SIZE)
+                    .font(tokens.body_font())
                     .color(label_ink)
                     .align_x(Center),
             );

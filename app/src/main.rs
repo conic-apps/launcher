@@ -125,6 +125,7 @@ fn main() -> iced::Result {
         .theme(App::theme)
         .style(App::style)
         .subscription(App::subscription)
+        .default_font(iced::Font::with_name(graphics::fonts::BODY_FAMILY))
         .window(window_settings);
 
     let application = graphics::fonts::all()

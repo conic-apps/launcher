@@ -156,6 +156,7 @@ impl<'a> InstanceSettings<'a> {
                 .push(
                     text(instance_settings::instance_settings())
                         .size(TITLE_SIZE)
+                        .font(tokens.body_font())
                         .color(ink),
                 ),
         )
