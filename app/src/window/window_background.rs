@@ -25,11 +25,16 @@
 use std::time::{Duration, Instant};
 
 use crate::graphics::Tokens;
+use crate::graphics::geometric_background::{
+    GeometricSpec, ScenePalette, draw_scene, layer_offsets,
+};
+use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, tree};
 use iced::advanced::{Clipboard, Renderer as _, Shell, Widget};
+use iced::widget::canvas;
 use iced::widget::image::Handle;
 use iced::widget::{container, image as image_widget, stack};
 use iced::{
@@ -55,6 +60,99 @@ pub(crate) const MAX_OFFSET: f32 = 4.0;
 /// The parallax time constant, in seconds: every change eases, so a pointer
 /// flicking in and out moves the picture a little rather than flashing.
 pub(crate) const PARALLAX_EASE_SECS: f32 = 0.035;
+
+/// Slightly silkier ease for the three-layer geometric depth parallax.
+pub(crate) const GEOMETRIC_PARALLAX_EASE_SECS: f32 = 0.055;
+
+/// Duration of the macOS-style smooth deceleration / acceleration ramp when
+/// pausing or resuming the default geometric background's ambient motion.
+pub(crate) const MOTION_RAMP_SECS: f32 = 1.1;
+
+/// Global ambient motion speed multiplier so presets drift gently over ~45–90s
+/// cycles without distracting from foreground content.
+pub(crate) const AMBIENT_TIME_SCALE: f32 = 0.45;
+
+/// How the default geometric background should advance its ambient motion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MotionMode {
+    /// Smoothly accelerate toward cruise speed (`1.0`) and keep advancing.
+    #[default]
+    Active,
+    /// Smoothly decelerate to `0.0`, then stop requesting redraws.
+    SmoothPause,
+    /// Stop immediately without ramping (minimized or fully covered).
+    ImmediatePause,
+}
+
+/// Combined coverage of the two custom image slots (`0.0..=1.0`).
+///
+/// Used both to fade a solid `tokens.base` veil behind custom images (so even a
+/// translucent PNG never clashes with geometric shapes beneath) and to pause
+/// the geometric layer once a custom picture covers the window.
+pub(crate) fn custom_cover_alpha(alpha_a: f32, alpha_b: f32) -> f32 {
+    let a = alpha_a.clamp(0.0, 1.0);
+    let b = alpha_b.clamp(0.0, 1.0);
+    (1.0 - (1.0 - a) * (1.0 - b)).clamp(0.0, 1.0)
+}
+
+/// Advances `(speed_ramp, phase_secs)` over `dt` seconds according to `mode`,
+/// returning `(next_speed_ramp, next_phase_secs, still_moving)`.
+///
+/// Phase advances at `ease_in_out(speed_ramp)` so pausing decelerates with zero
+/// jerk and feathers to a stop like macOS dynamic wallpapers.
+pub(crate) fn step_ambient_motion(
+    speed_ramp: f32,
+    phase_secs: f32,
+    mode: MotionMode,
+    dt: f32,
+) -> (f32, f32, bool) {
+    let dt = dt.clamp(0.0, 0.1);
+    let s = speed_ramp.clamp(0.0, 1.0);
+
+    match mode {
+        MotionMode::ImmediatePause => (0.0, phase_secs, false),
+        MotionMode::SmoothPause => {
+            if s <= 0.001 {
+                (0.0, phase_secs, false)
+            } else {
+                let next_s = (s - dt / MOTION_RAMP_SECS).max(0.0);
+                let vel = ease_in_out(next_s) * AMBIENT_TIME_SCALE;
+                let next_phase = phase_secs + dt * vel;
+                if next_s <= 0.001 {
+                    (0.0, next_phase, false)
+                } else {
+                    (next_s, next_phase, true)
+                }
+            }
+        }
+        MotionMode::Active => {
+            let next_s = (s + dt / MOTION_RAMP_SECS).min(1.0);
+            let vel = ease_in_out(next_s) * AMBIENT_TIME_SCALE;
+            let next_phase = phase_secs + dt * vel;
+            (next_s, next_phase, true)
+        }
+    }
+}
+
+/// Normalized pointer position in `-1..=1` for layered geometric parallax.
+pub(crate) fn normalized_parallax_target(
+    pointer: Option<(f32, f32)>,
+    size: (f32, f32),
+    enabled: bool,
+) -> (f32, f32) {
+    if !enabled || size.0 <= 0.0 || size.1 <= 0.0 {
+        return (0.0, 0.0);
+    }
+
+    let Some((x, y)) = pointer else {
+        return (0.0, 0.0);
+    };
+
+    (
+        ((x / size.0) * 2.0 - 1.0).clamp(-1.0, 1.0),
+        ((y / size.1) * 2.0 - 1.0).clamp(-1.0, 1.0),
+    )
+}
 
 /// How far an open edge overlay pushes the screen, as a share of the overlay's
 /// width.
@@ -176,7 +274,8 @@ pub(crate) fn decode_picture(bytes: &[u8]) -> Result<(Handle, Alpha), String> {
 /// can move inside the spill and a shifted screen still covers the window.
 pub const BACKGROUND_SCALE: f32 = 1.12;
 
-/// The two pictures, the alphas eased for them, and the dim over them.
+/// The two pictures, the alphas eased for them, the dim over them, and the
+/// default procedural geometric background's state.
 #[derive(Debug, Clone, Default)]
 pub struct BackgroundData {
     /// The picture in the slot a transition leaves.
@@ -190,8 +289,12 @@ pub struct BackgroundData {
     /// The black layer over both, composited from each picture's own darkness
     /// weighted by how much of the window it covers.
     pub dim_alpha: f32,
-    /// Whether pointer parallax is enabled for the background picture.
+    /// Whether pointer parallax is enabled for the background.
     pub parallax_enabled: bool,
+    /// The per-launch default geometric wallpaper preset and variation seed.
+    pub geometric: GeometricSpec,
+    /// How the default geometric background should advance ambient motion.
+    pub motion_mode: MotionMode,
 }
 
 /// The background layer.
@@ -202,7 +305,8 @@ pub struct WindowBackground<'a> {
 }
 
 impl<'a> WindowBackground<'a> {
-    /// The layer for `data`, over the window colour `tokens` carries.
+    /// The layer for `data`, over the geometric default background or window
+    /// colour `tokens` carries.
     pub fn new(tokens: Tokens, data: BackgroundData) -> Self {
         Self {
             tokens,
@@ -211,13 +315,54 @@ impl<'a> WindowBackground<'a> {
         }
     }
 
-    /// The two slots in order, then the dim, inside the scaled wrapper the
-    /// parallax moves.
+    /// The geometric default layer, custom-image base veil, two picture slots,
+    /// and dim, inside the scaled wrapper the parallax moves.
     pub fn view(self) -> Element<'a, ()> {
+        let has_picture = self.data.custom_a.is_some() || self.data.custom_b.is_some();
+        let custom_cover = custom_cover_alpha(self.data.custom_a_alpha, self.data.custom_b_alpha);
+        let geometric_hidden = custom_cover >= 0.999;
+
         // `stack!` shrinks unless told otherwise, and a shrinking stack clamps its
         // layers to the base layer's intrinsic size: a `Fill` picture would have
         // none. Each layer covers the window.
         let mut layers = stack![].width(Length::Fill).height(Length::Fill);
+
+        // Keep `GeometricBackground` mounted in slot 0 so its animation phase,
+        // palette transition state, and geometry cache survive transient custom
+        // image previews and fade-outs cleanly.
+        let target_palette =
+            ScenePalette::from_tokens(self.tokens, self.data.geometric.palette_variant);
+        layers = layers.push(Element::new(GeometricBackground {
+            spec: self.data.geometric,
+            target_palette,
+            transitions_enabled: self.tokens.transitions_enabled,
+            transitions_duration: self.tokens.transitions_duration,
+            motion_mode: self.data.motion_mode,
+            parallax_enabled: self.data.parallax_enabled && !has_picture,
+            hidden: geometric_hidden,
+        }));
+
+        // Any custom/instance picture (even a translucent PNG) sits over a
+        // solid `tokens.base` veil rather than directly on top of the geometric
+        // shapes, fading smoothly during 400ms transitions.
+        if custom_cover > 0.001 {
+            let base = self.tokens.base;
+            layers = layers.push(
+                container(iced::widget::Space::new())
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .style(move |_| container::Style {
+                        background: Some(
+                            iced::Color {
+                                a: custom_cover,
+                                ..base
+                            }
+                            .into(),
+                        ),
+                        ..container::Style::default()
+                    }),
+            );
+        }
 
         if let Some(picture) = self.data.custom_a.clone() {
             layers = layers.push(
@@ -263,10 +408,9 @@ impl<'a> WindowBackground<'a> {
                 }),
         );
 
-        // The extra spill from the scale covers the edge overlays' push; the
-        // widget drives pointer parallax directly on `RedrawRequested` without
-        // round-tripping mouse events through `App::update` / `App::view`.
-        let has_picture = self.data.custom_a.is_some() || self.data.custom_b.is_some();
+        // The extra spill from the scale covers both the edge overlays' push
+        // and the geometric near-layer parallax; custom images still use
+        // `ParallaxBackground`'s single-layer shift when present.
         let content: Element<'a, ()> = container(layers)
             .width(Length::Fill)
             .height(Length::Fill)
@@ -281,6 +425,311 @@ impl<'a> WindowBackground<'a> {
             scale: BACKGROUND_SCALE,
             enabled: self.data.parallax_enabled && has_picture,
         })
+    }
+}
+
+struct GeometricState {
+    spec: GeometricSpec,
+    current_palette: ScenePalette,
+    from_palette: ScenePalette,
+    target_palette: ScenePalette,
+    palette_started: Option<Instant>,
+    speed_ramp: f32,
+    phase_secs: f32,
+    pointer: Option<(f32, f32)>,
+    norm_offset: (f32, f32),
+    last_tick: Instant,
+    animating: bool,
+    cache: canvas::Cache<iced::Renderer>,
+}
+
+struct GeometricBackground {
+    spec: GeometricSpec,
+    target_palette: ScenePalette,
+    transitions_enabled: bool,
+    transitions_duration: Duration,
+    motion_mode: MotionMode,
+    parallax_enabled: bool,
+    hidden: bool,
+}
+
+impl GeometricBackground {
+    fn sync_targets(&self, state: &mut GeometricState, now: Instant) -> bool {
+        let mut dirty = false;
+
+        if state.spec != self.spec {
+            state.spec = self.spec;
+            dirty = true;
+        }
+
+        if state.target_palette != self.target_palette {
+            state.target_palette = self.target_palette;
+            if self.transitions_enabled && !self.transitions_duration.is_zero() && !self.hidden {
+                state.from_palette = state.current_palette;
+                state.palette_started = Some(now);
+            } else {
+                state.from_palette = self.target_palette;
+                state.current_palette = self.target_palette;
+                state.palette_started = None;
+            }
+            dirty = true;
+        }
+
+        if self.motion_mode == MotionMode::ImmediatePause && state.speed_ramp > 0.0 {
+            state.speed_ramp = 0.0;
+        }
+
+        dirty
+    }
+
+    fn wants_redraw(&self, state: &GeometricState, bounds: Rectangle) -> bool {
+        if self.hidden {
+            return false;
+        }
+
+        let motion_active = match self.motion_mode {
+            MotionMode::Active => true,
+            MotionMode::SmoothPause => state.speed_ramp > 0.001,
+            MotionMode::ImmediatePause => false,
+        };
+
+        let palette_active = state.palette_started.is_some();
+
+        let target_norm = normalized_parallax_target(
+            state.pointer,
+            (bounds.width, bounds.height),
+            self.parallax_enabled,
+        );
+        let parallax_active = (target_norm.0 - state.norm_offset.0).abs() > 0.001
+            || (target_norm.1 - state.norm_offset.1).abs() > 0.001;
+
+        motion_active || palette_active || parallax_active
+    }
+}
+
+impl Widget<(), Theme, iced::Renderer> for GeometricBackground {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fill)
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fill)
+    }
+
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<GeometricState>()
+    }
+
+    fn state(&self) -> tree::State {
+        let initial_speed = if self.motion_mode == MotionMode::Active && !self.hidden {
+            1.0
+        } else {
+            0.0
+        };
+        tree::State::new(GeometricState {
+            spec: self.spec,
+            current_palette: self.target_palette,
+            from_palette: self.target_palette,
+            target_palette: self.target_palette,
+            palette_started: None,
+            speed_ramp: initial_speed,
+            phase_secs: 0.0,
+            pointer: None,
+            norm_offset: (0.0, 0.0),
+            last_tick: Instant::now(),
+            animating: initial_speed > 0.0,
+            cache: canvas::Cache::new(),
+        })
+    }
+
+    fn layout(
+        &mut self,
+        _tree: &mut Tree,
+        _renderer: &iced::Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        layout::Node::new(limits.max())
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _renderer: &iced::Renderer,
+        _clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, ()>,
+        _viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let state = tree.state.downcast_mut::<GeometricState>();
+
+        match event {
+            Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                let next = Some((position.x - bounds.x, position.y - bounds.y));
+                if state.pointer != next {
+                    state.pointer = next;
+                    if self.parallax_enabled && !self.hidden {
+                        if !state.animating {
+                            state.last_tick = Instant::now();
+                            state.animating = true;
+                        }
+                        shell.request_redraw();
+                    }
+                }
+            }
+            Event::Mouse(mouse::Event::CursorLeft) => {
+                if state.pointer.take().is_some()
+                    && !self.hidden
+                    && (self.parallax_enabled
+                        || state.norm_offset.0.abs() > 0.001
+                        || state.norm_offset.1.abs() > 0.001)
+                {
+                    if !state.animating {
+                        state.last_tick = Instant::now();
+                        state.animating = true;
+                    }
+                    shell.request_redraw();
+                }
+            }
+            Event::Window(window::Event::RedrawRequested(now)) => {
+                let mut changed = self.sync_targets(state, *now);
+
+                if self.hidden {
+                    state.animating = false;
+                    return;
+                }
+
+                let dt = if state.animating {
+                    now.saturating_duration_since(state.last_tick).as_secs_f32()
+                } else {
+                    0.0
+                };
+                state.last_tick = *now;
+
+                // 1. Ambient motion with macOS-style smooth speed ramp.
+                let (next_speed, next_phase, motion_running) =
+                    step_ambient_motion(state.speed_ramp, state.phase_secs, self.motion_mode, dt);
+                if (next_phase - state.phase_secs).abs() > 1e-6
+                    || (next_speed - state.speed_ramp).abs() > 1e-6
+                {
+                    state.speed_ramp = next_speed;
+                    state.phase_secs = next_phase;
+                    changed = true;
+                }
+
+                // 2. Smooth 300ms theme palette interpolation.
+                let mut palette_running = false;
+                if let Some(started) = state.palette_started {
+                    let duration = self.transitions_duration.as_secs_f32().max(0.001);
+                    let progress = (now.saturating_duration_since(started).as_secs_f32()
+                        / duration)
+                        .clamp(0.0, 1.0);
+                    let eased = ease_in_out(progress);
+                    state.current_palette = state.from_palette.lerp(&state.target_palette, eased);
+                    changed = true;
+
+                    if progress >= 1.0 {
+                        state.current_palette = state.target_palette;
+                        state.palette_started = None;
+                    } else {
+                        palette_running = true;
+                    }
+                }
+
+                // 3. Eased three-layer pointer parallax.
+                let target_norm = normalized_parallax_target(
+                    state.pointer,
+                    (bounds.width, bounds.height),
+                    self.parallax_enabled,
+                );
+                let dx = target_norm.0 - state.norm_offset.0;
+                let dy = target_norm.1 - state.norm_offset.1;
+                let mut parallax_running = false;
+
+                if dx.abs() <= 0.001 && dy.abs() <= 0.001 {
+                    if state.norm_offset != target_norm {
+                        state.norm_offset = target_norm;
+                        changed = true;
+                    }
+                } else {
+                    let k = if dt > 0.0 {
+                        1.0 - (-dt / GEOMETRIC_PARALLAX_EASE_SECS).exp()
+                    } else {
+                        0.0
+                    };
+                    let next = (state.norm_offset.0 + dx * k, state.norm_offset.1 + dy * k);
+                    if (target_norm.0 - next.0).abs() <= 0.001
+                        && (target_norm.1 - next.1).abs() <= 0.001
+                    {
+                        state.norm_offset = target_norm;
+                    } else {
+                        state.norm_offset = next;
+                        parallax_running = true;
+                    }
+                    changed = true;
+                }
+
+                if changed {
+                    state.cache.clear();
+                }
+
+                let keep_going = motion_running || palette_running || parallax_running;
+                state.animating = keep_going;
+                if keep_going {
+                    shell.request_redraw();
+                }
+            }
+            _ => {
+                let now = Instant::now();
+                if self.sync_targets(state, now) {
+                    state.cache.clear();
+                }
+                if !state.animating && self.wants_redraw(state, bounds) {
+                    state.last_tick = now;
+                    state.animating = true;
+                    shell.request_redraw();
+                }
+            }
+        }
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut iced::Renderer,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        if self.hidden {
+            return;
+        }
+
+        let bounds = layout.bounds();
+        if bounds.width < 1.0 || bounds.height < 1.0 {
+            return;
+        }
+
+        let state = tree.state.downcast_ref::<GeometricState>();
+        let offsets = layer_offsets(state.norm_offset);
+        let geometry = state.cache.draw(renderer, bounds.size(), |frame| {
+            draw_scene(
+                frame,
+                bounds.size(),
+                state.spec,
+                &state.current_palette,
+                state.phase_secs,
+                offsets,
+            );
+        });
+
+        renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+            renderer.draw_geometry(geometry);
+        });
     }
 }
 
@@ -703,7 +1152,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for DampedShift<'_, Message
 
 #[cfg(test)]
 mod tests {
-    use super::{OVERLAY_OFFSET_RATIO, damp_continuously, overlay_offset_target, parallax_target};
+    use super::{
+        MOTION_RAMP_SECS, MotionMode, OVERLAY_OFFSET_RATIO, custom_cover_alpha, damp_continuously,
+        normalized_parallax_target, overlay_offset_target, parallax_target, step_ambient_motion,
+    };
 
     #[test]
     fn the_parallax_is_the_pointer_normalised_to_four_pixels() {
@@ -752,5 +1204,74 @@ mod tests {
 
         let settled = damp_continuously(0.0, 30.0, 1200.0);
         assert!((settled - 30.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn custom_cover_alpha_combines_two_slots() {
+        assert_eq!(custom_cover_alpha(0.0, 0.0), 0.0);
+        assert!((custom_cover_alpha(0.5, 0.5) - 0.75).abs() < 1e-5);
+        assert_eq!(custom_cover_alpha(1.0, 0.0), 1.0);
+        assert_eq!(custom_cover_alpha(0.2, 1.0), 1.0);
+    }
+
+    #[test]
+    fn smooth_pause_decelerates_gradually_and_stops_cleanly() {
+        let mut speed = 1.0;
+        let mut phase = 0.0;
+        let mut moving = true;
+        let mut steps = 0;
+
+        // First few steps still advance phase smoothly while slowing down.
+        let (s1, p1, m1) = step_ambient_motion(speed, phase, MotionMode::SmoothPause, 0.05);
+        assert!(m1);
+        assert!(s1 < 1.0 && s1 > 0.9);
+        assert!(p1 > phase);
+
+        // Stepping through the ramp duration settles to full rest.
+        while moving && steps < 200 {
+            (speed, phase, moving) =
+                step_ambient_motion(speed, phase, MotionMode::SmoothPause, 0.016);
+            steps += 1;
+        }
+
+        assert!(!moving);
+        assert_eq!(speed, 0.0);
+        assert!(steps as f32 * 0.016 >= MOTION_RAMP_SECS * 0.95);
+
+        // Once stopped, further ticks advance neither speed nor phase.
+        let (s_rest, p_rest, m_rest) =
+            step_ambient_motion(speed, phase, MotionMode::SmoothPause, 0.016);
+        assert!(!m_rest);
+        assert_eq!(s_rest, 0.0);
+        assert_eq!(p_rest, phase);
+    }
+
+    #[test]
+    fn active_mode_accelerates_smoothly_from_rest_and_immediate_pause_stops_at_once() {
+        let (s1, p1, m1) = step_ambient_motion(0.0, 2.0, MotionMode::Active, 0.05);
+        assert!(m1);
+        assert!(s1 > 0.0 && s1 < 0.1);
+        assert!(p1 > 2.0);
+
+        let (s_imm, p_imm, m_imm) = step_ambient_motion(0.8, p1, MotionMode::ImmediatePause, 0.05);
+        assert!(!m_imm);
+        assert_eq!(s_imm, 0.0);
+        assert_eq!(p_imm, p1);
+    }
+
+    #[test]
+    fn normalized_parallax_target_maps_window_edges_to_unit_range() {
+        assert_eq!(
+            normalized_parallax_target(Some((50.0, 50.0)), (100.0, 100.0), true),
+            (0.0, 0.0)
+        );
+        assert_eq!(
+            normalized_parallax_target(Some((100.0, 0.0)), (100.0, 100.0), true),
+            (1.0, -1.0)
+        );
+        assert_eq!(
+            normalized_parallax_target(Some((100.0, 0.0)), (100.0, 100.0), false),
+            (0.0, 0.0)
+        );
     }
 }

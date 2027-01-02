@@ -458,23 +458,23 @@ pub mod accessibility {
 pub mod appearance {
     use super::super::{Lang, active, pick};
 
-    pub fn n_3d_background_camera_movement() -> &'static str {
-        pick(&TABLE_N_3D_BACKGROUND_CAMERA_MOVEMENT, active())
+    pub fn background_animation() -> &'static str {
+        pick(&TABLE_BACKGROUND_ANIMATION, active())
     }
 
-    static TABLE_N_3D_BACKGROUND_CAMERA_MOVEMENT: [&str; Lang::COUNT] = [
-        "立体背景摄像机移动",                    // zh_cn
-        "3D 背景運鏡",                           // zh_tw
-        "3D背景のカメラ移動",                    // ja_jp
-        "3D 배경 카메라 이동",                   // ko_kr
-        "3D-Kamerabewegung des Hintergrunds",    // de_de
-        "Mouvement 3D de la caméra du fond",     // fr_fr
-        "Movimiento de cámara 3D del fondo",     // es_es
-        "Movimentação de câmera do fundo em 3D", // pt_br
-        "Движение камеры 3D-фона",               // ru_ru
-        "3D arka plan kamera hareketi",          // tr_tr
-        "Ruch kamery tła 3D",                    // pl_pl
-        "3D background camera movement",         // en_us
+    static TABLE_BACKGROUND_ANIMATION: [&str; Lang::COUNT] = [
+        "背景动态效果",                // zh_cn
+        "背景動態效果",                // zh_tw
+        "背景アニメーション",          // ja_jp
+        "배경 애니메이션",             // ko_kr
+        "Hintergrundanimation",        // de_de
+        "Animation de l'arrière-plan", // fr_fr
+        "Animación del fondo",         // es_es
+        "Animação do plano de fundo",  // pt_br
+        "Анимация фона",               // ru_ru
+        "Arka plan animasyonu",        // tr_tr
+        "Animacja tła",                // pl_pl
+        "Background animation",        // en_us
     ];
 
     pub fn background_dim() -> &'static str {
@@ -633,24 +633,23 @@ pub mod appearance {
         "Uses Latte when the system is set to light mode, otherwise uses Mocha", // en_us
     ];
 
-    pub fn when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead()
-    -> &'static str {
-        pick(&TABLE_WHEN_DISABLED_THE_CAMERA_STOPS_MOVING_FORWARD_AND_THE_BACKGROUND_STOPS_UPDATING_AFTER_RENDERING_COMPLETELY_ELIMINATING_BACKGROUND_OVERHEAD, active())
+    pub fn background_animation_description() -> &'static str {
+        pick(&TABLE_BACKGROUND_ANIMATION_DESCRIPTION, active())
     }
 
-    static TABLE_WHEN_DISABLED_THE_CAMERA_STOPS_MOVING_FORWARD_AND_THE_BACKGROUND_STOPS_UPDATING_AFTER_RENDERING_COMPLETELY_ELIMINATING_BACKGROUND_OVERHEAD: [&str; Lang::COUNT] = [
-        "关闭后摄像机停止向前移动，背景渲染完成后不再更新，以完全关闭背景开销", // zh_cn
-        "關閉後鏡頭停止向前移動，背景渲染完成後不再更新，以完全關閉背景開銷", // zh_tw
-        "無効にすると、描画完了後にカメラの前進と背景の更新が停止し、背景の処理負荷を完全になくします", // ja_jp
-        "비활성화하면 렌더링 후 카메라가 앞으로 이동을 멈추고 배경 업데이트도 중단되어, 배경 오버헤드를 완전히 없앱니다", // ko_kr
-        "Wenn deaktiviert, stoppt die Kamerabewegung nach vorn und der Hintergrund aktualisiert sich nach dem Rendern nicht mehr – der Aufwand für den Hintergrund entfällt vollständig", // de_de
-        "Lorsqu'il est désactivé, la caméra cesse d'avancer et le fond cesse d'être mis à jour après le rendu, éliminant totalement la charge liée au fond", // fr_fr
-        "Si se desactiva, la cámara deja de avanzar y el fondo deja de actualizarse después del renderizado, eliminando por completo la sobrecarga del fondo", // es_es
-        "Quando desativado, a câmera para de avançar e o fundo para de ser atualizado após a renderização, eliminando completamente o custo do fundo", // pt_br
-        "Если отключено, камера перестает двигаться вперед, а фон перестает обновляться после рендеринга, полностью убирая нагрузку от фона", // ru_ru
-        "Devre dışı bırakıldığında, kamera ileri doğru hareket etmeyi bırakır ve arka plan işlemeden sonra güncellenmeyi durdurur; böylece arka plan yükü tamamen ortadan kalkar", // tr_tr
-        "Po wyłączeniu kamera przestaje przesuwać się do przodu, a tło po wyrenderowaniu przestaje się aktualizować, co całkowicie eliminuje narzut wydajnościowy tła", // pl_pl
-        "When disabled, the camera stops moving forward and the background stops updating after rendering, completely eliminating background overhead", // en_us
+    static TABLE_BACKGROUND_ANIMATION_DESCRIPTION: [&str; Lang::COUNT] = [
+        "关闭后默认几何背景将平滑停止动画并缓存画面，在静止状态下零额外渲染开销", // zh_cn
+        "關閉後預設幾何背景將平滑停止動畫並快取畫面，在靜止狀態下零額外算繪開銷", // zh_tw
+        "無効にするとデフォルトの幾何学背景のアニメーションが滑らかに停止し、静止時の描画負荷をなくします", // ja_jp
+        "비활성화하면 기본 기하학 배경의 애니메이션이 부드럽게 멈추고 정지 상태에서 추가 렌더링 부하를 없앱니다", // ko_kr
+        "Wenn deaktiviert, hält der standardmäßige geometrische Hintergrund sanft an und verursacht im Ruhezustand keinen zusätzlichen Renderaufwand", // de_de
+        "Une fois désactivé, l'arrière-plan géométrique par défaut ralentit jusqu'à l'arrêt complet, éliminant tout coût de rendu au repos", // fr_fr
+        "Al desactivarse, el fondo geométrico predeterminado se detiene suavemente y elimina cualquier sobrecarga de renderizado en reposo", // es_es
+        "Quando desativado, o plano de fundo geométrico padrão desacelera até parar, eliminando qualquer custo de renderização em repouso", // pt_br
+        "При отключении геометрический фон по умолчанию плавно останавливается, полностью убирая нагрузку на рендеринг в покое", // ru_ru
+        "Devre dışı bırakıldığında varsayılan geometrik arka plan yumuşakça durur ve boşta ek işleme yükü oluşturmaz", // tr_tr
+        "Po wyłączeniu domyślne tło geometryczne płynnie się zatrzymuje, eliminując dodatkowy narzut renderowania w spoczynku", // pl_pl
+        "When disabled, the default geometric background slows to a stop and caches its frame, eliminating idle rendering overhead", // en_us
     ];
 }
 

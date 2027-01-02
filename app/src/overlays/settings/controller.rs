@@ -148,7 +148,6 @@ pub struct SettingsBinding {
     /// The section a nav click asked for before the body was measured, and
     /// whether the move eases.
     pending_scroll: Option<(usize, bool)>,
-    theme_previews: [Option<image::Handle>; 4],
     osu_logo: image::Handle,
     catppuccin_mark: image::Handle,
     footer: Footer,
@@ -171,12 +170,6 @@ impl SettingsBinding {
             saved_scroll: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0.0f32.to_bits())),
             pending_restore: None,
             pending_scroll: None,
-            theme_previews: [
-                Some(image::Handle::from_bytes(images::THEME_LATTE)),
-                Some(image::Handle::from_bytes(images::THEME_FRAPPE)),
-                Some(image::Handle::from_bytes(images::THEME_MACCHIATO)),
-                Some(image::Handle::from_bytes(images::THEME_MOCHA)),
-            ],
             osu_logo: image::Handle::from_bytes(images::OSU_LOGO),
             catppuccin_mark: image::Handle::from_bytes(images::CATPPUCCIN_CIRCLE),
             footer: Footer::new(),
@@ -271,9 +264,6 @@ impl SettingsBinding {
             background_darkness: i32::from(config.appearance.background_darkness),
             background_camera_move: config.appearance.background_camera_move,
             background_parallax: config.appearance.background_parallax,
-            // The 3D world is gone, so there is never a camera to move: the row
-            // stays where it is and greys out.
-            software_only: true,
         };
         let audio = AudioConfig {
             music_enabled: config.music.enabled,
@@ -320,7 +310,7 @@ impl SettingsBinding {
             .section(
                 section::APPEARANCE,
                 SettingsAppearance::new(appearance)
-                    .previews(self.theme_previews.clone())
+                    .geometric(shared.geometric_background)
                     .view(tokens)
                     .map(Drawer::Appearance),
             )

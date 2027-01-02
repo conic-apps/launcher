@@ -24,6 +24,8 @@ pub enum Message {
     Resized(Size),
     /// The window gained or lost OS focus.
     Focused(bool),
+    /// The window's minimized state changed.
+    Minimized(bool),
     /// The window's maximized state changed.
     Maximized(bool),
     /// A Linux frameless resize border press started an edge or corner resize.

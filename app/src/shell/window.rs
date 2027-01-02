@@ -28,7 +28,22 @@ impl App {
             }
             WindowMessage::Resized(size) => self.window_resized(size),
             WindowMessage::Focused(focused) => {
+                self.shared.window.focused = focused;
                 self.services.music.set_focus(&mut self.shared, focused);
+
+                if focused {
+                    self.shared.window.minimized = false;
+                    Task::none()
+                } else {
+                    with_window(self.shared.window.id, |id| {
+                        iced::window::is_minimized(id)
+                            .map(|minimized| WindowMessage::Minimized(minimized.unwrap_or(false)))
+                    })
+                    .map(Message::Window)
+                }
+            }
+            WindowMessage::Minimized(minimized) => {
+                self.shared.window.minimized = minimized;
 
                 Task::none()
             }
@@ -109,6 +124,7 @@ impl App {
                 }
             }
             Bar::Minimize => {
+                self.shared.window.minimized = true;
                 with_window(self.shared.window.id, |id| iced::window::minimize(id, true))
             }
             Bar::ToggleMaximize => {
@@ -210,6 +226,11 @@ impl App {
 
     fn window_resized(&mut self, size: Size) -> Task<Message> {
         self.shared.window_size = size;
+        if size.width <= 0.0 || size.height <= 0.0 {
+            self.shared.window.minimized = true;
+        } else if self.shared.window.minimized && self.shared.window.focused {
+            self.shared.window.minimized = false;
+        }
 
         let mut tasks = vec![
             self.services

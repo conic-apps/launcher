@@ -188,8 +188,6 @@ pub struct SetupScreen {
     java_runtimes: Vec<crate::overlays::settings::jvm::JavaRuntime>,
     java_scanning: bool,
     java_scan_error: String,
-    /// The four theme previews, decoded once per screen.
-    theme_previews: [Option<iced::widget::image::Handle>; 4],
 }
 
 impl SetupScreen {
@@ -223,20 +221,6 @@ impl SetupScreen {
             java_runtimes: Vec::new(),
             java_scanning: false,
             java_scan_error: String::new(),
-            theme_previews: [
-                Some(iced::widget::image::Handle::from_bytes(
-                    crate::assets::images::THEME_LATTE,
-                )),
-                Some(iced::widget::image::Handle::from_bytes(
-                    crate::assets::images::THEME_FRAPPE,
-                )),
-                Some(iced::widget::image::Handle::from_bytes(
-                    crate::assets::images::THEME_MACCHIATO,
-                )),
-                Some(iced::widget::image::Handle::from_bytes(
-                    crate::assets::images::THEME_MOCHA,
-                )),
-            ],
         };
 
         screen.seed(data);
@@ -707,7 +691,7 @@ impl SetupScreen {
                 setup_theme::SetupTheme::new()
                     .follow_system(self.follow_system)
                     .selected_theme(selected)
-                    .previews(self.theme_previews.clone())
+                    .geometric(shared.geometric_background)
                     .view(tokens)
                     .map(|message| match message {
                         setup_theme::Message::FollowSystem(follow_system) => {
