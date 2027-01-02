@@ -268,16 +268,18 @@ impl<Message> Widget<Message, Theme, Renderer> for CommandPaletteButton<'_, Mess
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
                 state.pressed = true;
+                // Prevent `TitleBarSurface` from starting a window drag over
+                // this button.
+                shell.capture_event();
             }
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                if state.pressed
-                    && hovered
-                    && let Some(message) = self.on_press.take()
-                {
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.pressed => {
+                state.pressed = false;
+
+                if hovered && let Some(message) = self.on_press.take() {
                     shell.publish(message);
                 }
 
-                state.pressed = false;
+                shell.capture_event();
             }
             _ => {}
         }

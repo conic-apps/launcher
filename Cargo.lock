@@ -2140,6 +2140,7 @@ dependencies = [
  "rustc-hash 2.1.4",
  "swash",
  "thiserror 2.0.21",
+ "unicode-script",
  "unicode-segmentation",
  "windows 0.62.2",
 ]
