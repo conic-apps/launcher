@@ -4,15 +4,15 @@
 
 //! The four Catppuccin theme tiles.
 //!
-//! The outline sits outside the image and the label below it. iced has no
-//! subtree opacity, so a disabled tile carries its alpha on each element. The
-//! previews arrive as [`image::Handle`]s, and the labels are proper nouns.
+//! Each tile draws a miniature Conic Launcher window directly from the flavor's
+//! [`Tokens`] over the active session's geometric background preset, so the
+//! previews stay crisp at every DPI and reflect the launcher's actual palette.
 
-use iced::advanced::image;
 use iced::border::Radius;
-use iced::widget::{Column, Row, Space, container, image as image_widget, text};
-use iced::{Border, Center, ContentFit, Element, Length, Padding};
+use iced::widget::{Column, Row, Space, canvas, container, text};
+use iced::{Border, Center, Color, Element, Length, Padding, Rectangle, Renderer, Theme, mouse};
 
+use crate::graphics::geometric_background::{GeometricSpec, draw_launcher_preview};
 use crate::graphics::theme::{Flavor, Tokens};
 
 const TILE_WIDTH: f32 = 90.0;
@@ -49,7 +49,7 @@ pub struct ThemeRow {
     selected: Option<Flavor>,
     swatches_disabled: bool,
     group_last: bool,
-    previews: [Option<image::Handle>; 4],
+    geometric: GeometricSpec,
 }
 
 impl Default for ThemeRow {
@@ -59,13 +59,13 @@ impl Default for ThemeRow {
 }
 
 impl ThemeRow {
-    /// The row with no previews; each is the caller's to load.
+    /// The row using the default geometric preset until overridden.
     pub fn new() -> Self {
         Self {
             selected: None,
             swatches_disabled: false,
             group_last: true,
-            previews: [None, None, None, None],
+            geometric: GeometricSpec::default(),
         }
     }
 
@@ -81,9 +81,10 @@ impl ThemeRow {
         self
     }
 
-    /// The four previews, in [`THEMES`] order.
-    pub fn previews(mut self, previews: [Option<image::Handle>; 4]) -> Self {
-        self.previews = previews;
+    /// The active session's geometric background preset shown inside each
+    /// miniature launcher preview.
+    pub fn geometric(mut self, geometric: GeometricSpec) -> Self {
+        self.geometric = geometric;
         self
     }
 
@@ -106,13 +107,13 @@ impl ThemeRow {
             .align_y(iced::alignment::Vertical::Top)
             .push(Space::new().width(Length::Fill));
 
-        for (index, (value, label)) in THEMES.iter().enumerate() {
+        for (value, label) in THEMES {
             let tile = ThemeSwatch {
-                value: *value,
+                value,
                 label,
-                selected: self.selected == Some(*value),
+                selected: self.selected == Some(value),
                 disabled: self.swatches_disabled,
-                preview: self.previews[index].clone(),
+                geometric: self.geometric,
             };
             tiles = tiles.push(tile.view(tokens, ink, dim));
         }
@@ -152,32 +153,27 @@ impl ThemeRow {
     }
 }
 
-/// One tile: the outlined, rounded preview above its label.
+/// One tile: the outlined, rounded miniature launcher window above its label.
 struct ThemeSwatch {
     value: Flavor,
     label: &'static str,
     selected: bool,
     disabled: bool,
-    preview: Option<image::Handle>,
+    geometric: GeometricSpec,
 }
 
 impl ThemeSwatch {
-    fn view(&self, tokens: Tokens, ink: iced::Color, dim: f32) -> Element<'static, Message> {
-        let tile: Element<'static, Message> = match self.preview.clone() {
-            Some(handle) => image_widget(handle)
-                .width(Length::Fixed(TILE_WIDTH))
-                .height(Length::Fixed(TILE_HEIGHT))
-                .content_fit(ContentFit::Contain)
-                .border_radius(TILE_RADIUS)
-                .opacity(dim)
-                .into(),
-            None => container(
-                Space::new()
-                    .width(Length::Fixed(TILE_WIDTH))
-                    .height(Length::Fixed(TILE_HEIGHT)),
-            )
-            .into(),
-        };
+    fn view(&self, tokens: Tokens, ink: Color, dim: f32) -> Element<'static, Message> {
+        let preview_tokens = Tokens::new(self.value, tokens.high_contrast);
+        let tile: Element<'static, Message> = canvas(ThemePreviewCanvas {
+            tokens: preview_tokens,
+            host_background: tokens.setting_item_background,
+            geometric: self.geometric,
+            alpha: dim,
+        })
+        .width(Length::Fixed(TILE_WIDTH))
+        .height(Length::Fixed(TILE_HEIGHT))
+        .into();
 
         let mut outline = tokens.blue;
         outline.a *= dim;
@@ -225,6 +221,38 @@ impl ThemeSwatch {
         iced::widget::mouse_area(column)
             .on_press(Message::Chosen(self.value))
             .into()
+    }
+}
+
+struct ThemePreviewCanvas {
+    tokens: Tokens,
+    host_background: Color,
+    geometric: GeometricSpec,
+    alpha: f32,
+}
+
+impl canvas::Program<Message> for ThemePreviewCanvas {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        draw_launcher_preview(
+            &mut frame,
+            bounds.size(),
+            self.tokens,
+            self.host_background,
+            self.geometric,
+            TILE_RADIUS,
+            self.alpha,
+        );
+        vec![frame.into_geometry()]
     }
 }
 

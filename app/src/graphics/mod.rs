@@ -12,6 +12,7 @@
 // as unused.
 
 pub mod fonts;
+pub mod geometric_background;
 pub mod icons;
 pub mod layout;
 pub mod motion;

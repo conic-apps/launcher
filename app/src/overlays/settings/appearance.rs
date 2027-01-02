@@ -6,13 +6,12 @@
 //!
 //! The outlined flavor is resolved by the caller: with "follow system" on it is
 //! Latte or Mocha, whichever the system is. Arming the palette transition is the
-//! caller's too, because it owns the tokens. The tile previews arrive as
-//! [`image::Handle`]s.
+//! caller's too, because it owns the tokens.
 
-use iced::advanced::image;
 use iced::widget::{Column, container};
 use iced::{Element, Length, Padding};
 
+use crate::graphics::geometric_background::GeometricSpec;
 use crate::graphics::theme::{Flavor, Tokens};
 use crate::graphics::widgets::{
     Button, SettingGroup, SettingItem, SettingReveal, SliderBar, Switch,
@@ -39,27 +38,26 @@ pub struct AppearanceConfig<'a> {
     pub background_darkness: i32,
     pub background_camera_move: bool,
     pub background_parallax: bool,
-    /// Nothing moves a world that is not drawn.
-    pub software_only: bool,
 }
 
 /// The appearance section of the settings drawer.
 pub struct SettingsAppearance<'a> {
     config: AppearanceConfig<'a>,
-    previews: [Option<image::Handle>; 4],
+    geometric: GeometricSpec,
 }
 
 impl<'a> SettingsAppearance<'a> {
     pub fn new(config: AppearanceConfig<'a>) -> Self {
         Self {
             config,
-            previews: [None, None, None, None],
+            geometric: GeometricSpec::default(),
         }
     }
 
-    /// The four theme previews, in [`theme_row::THEMES`] order.
-    pub fn previews(mut self, previews: [Option<image::Handle>; 4]) -> Self {
-        self.previews = previews;
+    /// The active session's geometric background preset shown inside the theme
+    /// preview tiles.
+    pub fn geometric(mut self, geometric: GeometricSpec) -> Self {
+        self.geometric = geometric;
         self
     }
 
@@ -82,7 +80,7 @@ impl<'a> SettingsAppearance<'a> {
         let tiles = ThemeRow::new()
             .selected(self.config.selected_theme)
             .swatches_disabled(self.config.theme_follow_system)
-            .previews(self.previews.clone());
+            .geometric(self.geometric);
 
         let tile_view: Element<'_, Message> = tiles.view(tokens).map(Message::from);
         let theme =
@@ -118,10 +116,9 @@ impl<'a> SettingsAppearance<'a> {
                     ),
             );
 
-        let camera: SettingItem<'_, Message, iced::Renderer> =
-            SettingItem::new(tokens, appearance::n_3d_background_camera_movement())
-                .description(appearance::when_disabled_the_camera_stops_moving_forward_and_the_background_stops_updating_after_rendering_completely_eliminating_background_overhead())
-                .item_disabled(self.config.software_only)
+        let animation: SettingItem<'_, Message, iced::Renderer> =
+            SettingItem::new(tokens, appearance::background_animation())
+                .description(appearance::background_animation_description())
                 .trailing(
                     Switch::new(tokens)
                         .checked(self.config.background_camera_move)
@@ -142,7 +139,7 @@ impl<'a> SettingsAppearance<'a> {
                 );
 
         let background_rows: Vec<Element<'_, Message>> =
-            vec![custom.into(), dim.into(), camera.into(), parallax.into()];
+            vec![custom.into(), dim.into(), animation.into(), parallax.into()];
         let background =
             SettingGroup::new(tokens, background_rows).title(appearance::background_image());
 

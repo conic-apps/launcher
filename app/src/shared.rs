@@ -19,6 +19,7 @@
 use std::time::Duration;
 
 use crate::graphics::Tokens;
+use crate::graphics::geometric_background::GeometricSpec;
 use crate::services::accounts::{Accounts, Sessions};
 use crate::services::music::Music;
 
@@ -100,6 +101,8 @@ pub struct Shared {
     pub locale: &'static str,
     /// The resolved theme.
     pub tokens: Tokens,
+    /// The per-launch default geometric wallpaper preset and variation seed.
+    pub geometric_background: GeometricSpec,
     /// The current screen and the one being left, which the transitions animate
     /// between.
     pub navigation: Navigation,
@@ -134,6 +137,7 @@ impl Shared {
             config,
             locale,
             tokens,
+            geometric_background: GeometricSpec::random(),
             navigation: Navigation::default(),
             tasks: TaskState::default(),
             dialogs: Dialogs::default(),
@@ -248,10 +252,14 @@ pub enum Dialog {
 }
 
 /// The window controls' state.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct WindowState {
     /// Cached native window id so drags and resizes dispatch synchronously.
     pub id: Option<iced::window::Id>,
+    /// Whether the OS window currently holds input focus.
+    pub focused: bool,
+    /// Whether the OS window is minimized.
+    pub minimized: bool,
     /// Pushed from the platform: macOS hides the traffic lights in fullscreen.
     pub fullscreen: bool,
     /// Tracks whether the window is maximized so Linux drops its rounded
@@ -262,6 +270,21 @@ pub struct WindowState {
     /// The hovered and pressed control, in the platform's numbering.
     pub control_hovered: i32,
     pub control_pressed: i32,
+}
+
+impl Default for WindowState {
+    fn default() -> Self {
+        Self {
+            id: None,
+            focused: true,
+            minimized: false,
+            fullscreen: false,
+            maximized: false,
+            controls_inset: 0.0,
+            control_hovered: 0,
+            control_pressed: 0,
+        }
+    }
 }
 
 #[cfg(test)]

@@ -598,6 +598,20 @@ impl Background {
 
     /// What the window draws.
     pub fn data(&self, shared: &Shared) -> crate::window::BackgroundData {
+        use crate::window::window_background::{MotionMode, custom_cover_alpha};
+
+        let custom_cover = custom_cover_alpha(self.slots[0].opacity, self.slots[1].opacity);
+        let motion_mode = if shared.window.minimized || custom_cover >= 0.999 {
+            MotionMode::ImmediatePause
+        } else if !shared.config.appearance.background_camera_move
+            || !shared.window.focused
+            || !shared.sessions.running.is_empty()
+        {
+            MotionMode::SmoothPause
+        } else {
+            MotionMode::Active
+        };
+
         crate::window::BackgroundData {
             custom_a: self.slots[0].image.clone(),
             custom_b: self.slots[1].image.clone(),
@@ -605,6 +619,8 @@ impl Background {
             custom_b_alpha: self.slots[1].opacity,
             dim_alpha: self.dim(shared),
             parallax_enabled: shared.config.appearance.background_parallax,
+            geometric: shared.geometric_background,
+            motion_mode,
         }
     }
 
@@ -1064,5 +1080,62 @@ mod tests {
         ));
         assert_eq!(background.slots[0].target, 1.0);
         assert!(background.fade.is_none());
+    }
+
+    #[test]
+    fn geometric_motion_mode_tracks_focus_minimize_sessions_toggle_and_custom_cover() {
+        use crate::window::window_background::MotionMode;
+
+        let mut shared = crate::shared::Shared::new(config_with(None, 0));
+        let mut background = super::Background::new();
+
+        // Focused, unminimized, no running games, animation enabled -> Active.
+        assert_eq!(background.data(&shared).motion_mode, MotionMode::Active);
+
+        // Disabling the animation toggle triggers SmoothPause.
+        shared.config.appearance.background_camera_move = false;
+        assert_eq!(
+            background.data(&shared).motion_mode,
+            MotionMode::SmoothPause
+        );
+        shared.config.appearance.background_camera_move = true;
+
+        // Losing window focus triggers SmoothPause.
+        shared.window.focused = false;
+        assert_eq!(
+            background.data(&shared).motion_mode,
+            MotionMode::SmoothPause
+        );
+        shared.window.focused = true;
+
+        // A running Minecraft session triggers SmoothPause.
+        shared
+            .sessions
+            .running
+            .push(launch::running::RunningInstance {
+                id: "inst-1".to_owned(),
+                name: "Vanilla".to_owned(),
+                pid: 4242,
+            });
+        assert_eq!(
+            background.data(&shared).motion_mode,
+            MotionMode::SmoothPause
+        );
+        shared.sessions.running.clear();
+
+        // Minimizing the window stops ambient motion immediately.
+        shared.window.minimized = true;
+        assert_eq!(
+            background.data(&shared).motion_mode,
+            MotionMode::ImmediatePause
+        );
+        shared.window.minimized = false;
+
+        // Full custom background cover stops ambient motion immediately.
+        background.slots[0].opacity = 1.0;
+        assert_eq!(
+            background.data(&shared).motion_mode,
+            MotionMode::ImmediatePause
+        );
     }
 }

@@ -9,6 +9,7 @@ use iced::widget::column;
 use iced::{Element, Length, Padding};
 
 use crate::graphics::Tokens;
+use crate::graphics::geometric_background::GeometricSpec;
 use crate::graphics::theme::Flavor;
 use crate::graphics::widgets::{SettingGroup, SettingItem, Switch};
 
@@ -31,7 +32,7 @@ pub enum Message {
 pub struct SetupTheme {
     follow_system: bool,
     selected_theme: Flavor,
-    previews: [Option<iced::widget::image::Handle>; 4],
+    geometric: GeometricSpec,
 }
 
 impl SetupTheme {
@@ -39,7 +40,7 @@ impl SetupTheme {
         Self {
             follow_system: true,
             selected_theme: Flavor::default(),
-            previews: [None, None, None, None],
+            geometric: GeometricSpec::default(),
         }
     }
 
@@ -54,9 +55,10 @@ impl SetupTheme {
         self
     }
 
-    /// The four theme previews, in `theme_row::THEMES` order.
-    pub fn previews(mut self, previews: [Option<iced::widget::image::Handle>; 4]) -> Self {
-        self.previews = previews;
+    /// The active session's geometric background preset shown inside the theme
+    /// preview tiles.
+    pub fn geometric(mut self, geometric: GeometricSpec) -> Self {
+        self.geometric = geometric;
         self
     }
 
@@ -80,7 +82,7 @@ impl SetupTheme {
         let tiles = ThemeRow::new()
             .selected(self.selected_theme)
             .swatches_disabled(self.follow_system)
-            .previews(self.previews);
+            .geometric(self.geometric);
 
         let tile_view: Element<'static, Message> =
             tiles.view(tokens).map(|message| match message {
