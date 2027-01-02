@@ -365,16 +365,19 @@ impl<Message: 'static> Widget<Message, Theme, Renderer> for TitleBarAccountButto
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if hovered => {
                 state.pressed = true;
+                // Keep empty-space window dragging in `TitleBarSurface` from
+                // stealing presses on this button (which on Wayland/X11 grabs
+                // the pointer and drops the matching release).
+                shell.capture_event();
             }
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                if state.pressed
-                    && hovered
-                    && let Some(message) = self.on_press.take()
-                {
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.pressed => {
+                state.pressed = false;
+
+                if hovered && let Some(message) = self.on_press.take() {
                     shell.publish(message);
                 }
 
-                state.pressed = false;
+                shell.capture_event();
             }
             Event::Window(window::Event::RedrawRequested(now)) => {
                 let target = self.fill(state.pressed, hovered);
